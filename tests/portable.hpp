@@ -1,8 +1,9 @@
-// What the tests need from POSIX, on Windows too: setenv/unsetenv, a fresh temporary file, and the fd calls
-// (open, dup, dup2, close) that capture stderr. MSVC's CRT has the fd calls under their POSIX names in <io.h>;
+// What the tests need from POSIX, on Windows too: setenv/unsetenv, a fresh temporary file, \n line ends on stdout,
+// and the fd calls (open, dup, dup2, close) that capture stderr. MSVC's CRT has the fd calls under their POSIX names in <io.h>;
 // the rest is defined here on top of it.
 #pragma once
 
+#include <cstdio>
 #include <cstdlib>
 #include <fcntl.h>
 #include <stdexcept>
@@ -30,6 +31,13 @@ inline int unsetenv(const char *name) {
 #endif
 
 namespace qod_qdrant_test {
+
+//! Windows: stdout in binary mode, so a line ends in \n as on POSIX rather than \r\n.
+inline void BinaryStdout() {
+#ifdef _WIN32
+	_setmode(_fileno(stdout), _O_BINARY);
+#endif
+}
 
 //! Creates an empty file named `stem` plus a unique suffix in the temporary directory and returns its path.
 inline std::string MakeTempFile(const std::string &stem) {

@@ -126,6 +126,7 @@ int ExitMode(const std::string &silent_port, const std::string &ca) {
 } // namespace
 
 int main(int argc, char **argv) {
+	qod_qdrant_test::BinaryStdout();
 	if (argc == 4 && std::string(argv[1]) == "exit") {
 		return ExitMode(argv[2], argv[3]);
 	}
