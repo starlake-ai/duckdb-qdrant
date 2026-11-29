@@ -21,7 +21,7 @@
 #include <string>
 #include <thread>
 
-using namespace qod_qdrant;
+using namespace duckdb_qdrant;
 
 namespace {
 
@@ -75,20 +75,20 @@ void Case(const std::string &name, const Spec &spec) {
 	Print(late ? name + "_late" : name, result);
 }
 
-//! MakeTransport reads the extra CA file from QOD_QDRANT_CA_FILE.
+//! MakeTransport reads the extra CA file from DUCKDB_QDRANT_CA_FILE.
 void EnvCase(const std::string &endpoint, const std::string &ca) {
-	setenv("QOD_QDRANT_CA_FILE", ca.c_str(), 1);
+	setenv("DUCKDB_QDRANT_CA_FILE", ca.c_str(), 1);
 	auto transport = MakeTransport(endpoint, "test-key");
-	unsetenv("QOD_QDRANT_CA_FILE");
+	unsetenv("DUCKDB_QDRANT_CA_FILE");
 	CallOptions options {Clock::now() + std::chrono::milliseconds(5000), 1 << 20, [] { return false; }};
 	Print("envca", transport->Post("/collections/c/points/scroll", "{\"limit\":1}", options));
 }
 
-//! MakeTransport reads the proxy from QOD_QDRANT_PROXY.
-//! With `auth_file` not empty, QOD_QDRANT_PROXY_AUTH_FILE names it.
+//! MakeTransport reads the proxy from DUCKDB_QDRANT_PROXY.
+//! With `auth_file` not empty, DUCKDB_QDRANT_PROXY_AUTH_FILE names it.
 void EnvProxyCase(const std::string &name, const std::string &endpoint, const std::string &ca, const std::string &proxy,
                   const std::string &auth_file = "") {
-	setenv("QOD_QDRANT_CA_FILE", ca.c_str(), 1);
+	setenv("DUCKDB_QDRANT_CA_FILE", ca.c_str(), 1);
 	setenv(kProxyEnv, proxy.c_str(), 1);
 	if (!auth_file.empty()) {
 		setenv(kProxyAuthFileEnv, auth_file.c_str(), 1);
@@ -96,7 +96,7 @@ void EnvProxyCase(const std::string &name, const std::string &endpoint, const st
 	auto transport = MakeTransport(endpoint, "test-key");
 	unsetenv(kProxyAuthFileEnv);
 	unsetenv(kProxyEnv);
-	unsetenv("QOD_QDRANT_CA_FILE");
+	unsetenv("DUCKDB_QDRANT_CA_FILE");
 	CallOptions options {Clock::now() + std::chrono::milliseconds(5000), 1 << 20, [] { return false; }};
 	Print(name, transport->Post("/collections/c/points/scroll", "{\"limit\":1}", options));
 }
@@ -126,7 +126,7 @@ int ExitMode(const std::string &silent_port, const std::string &ca) {
 } // namespace
 
 int main(int argc, char **argv) {
-	qod_qdrant_test::BinaryStdout();
+	duckdb_qdrant_test::BinaryStdout();
 	if (argc == 4 && std::string(argv[1]) == "exit") {
 		return ExitMode(argv[2], argv[3]);
 	}

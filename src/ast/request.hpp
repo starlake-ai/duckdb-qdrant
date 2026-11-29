@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 //! POST /collections/{c}/points/scroll. `filter` is simplified and not FALSE (a FALSE filter is never sent);
 //! a TRUE filter (no row policy, no filter_sql) is left out of the body.
@@ -119,4 +119,4 @@ ScrollPage ParseScrollResponse(const std::string &body);
 //! Every point must carry a score.
 std::vector<QdrantPoint> ParseQueryResponse(const std::string &body);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

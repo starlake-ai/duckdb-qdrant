@@ -1,4 +1,4 @@
-// Keyword (qod_bm25) and hybrid (qod_rrf) qod_search on the standalone host and the fake transport: the
+// Keyword (qdrant_bm25) and hybrid (qdrant_rrf) qdrant_search on the standalone host and the fake transport: the
 // guarantee gate and every query refusal at bind with zero requests, the request shapes with filter_sql as F on
 // every stage and no IDF corpus at all (no row policy), sparse vector options in query.options, the settings,
 // prepared statements, the local recheck of every hit, and transport failures.
@@ -6,7 +6,7 @@
 #include "fake_transport.hpp"
 #include "standalone_engine.hpp"
 
-using namespace qod_qdrant_test;
+using namespace duckdb_qdrant_test;
 
 namespace {
 std::string Vector(size_t n, const std::string &value = "0.5") {
@@ -17,13 +17,13 @@ std::string Vector(size_t n, const std::string &value = "0.5") {
 	return out + "]::FLOAT[]";
 }
 
-const std::string kDense = "qod_dense('text_dense', " + Vector(768) + ")";
-const std::string kKeyword = "qod_bm25('body_bm25', 'merger agreement')";
-const std::string kHybrid = "qod_rrf([" + kKeyword + ", " + kDense + "])";
+const std::string kDense = "qdrant_dense('text_dense', " + Vector(768) + ")";
+const std::string kKeyword = "qdrant_bm25('body_bm25', 'merger agreement')";
+const std::string kHybrid = "qdrant_rrf([" + kKeyword + ", " + kDense + "])";
 
-std::string Search(const std::string &args, const std::string &select = "document_id, _qod_score",
-                   const std::string &tail = "ORDER BY _qod_score DESC", const std::string &relation = "search_docs") {
-	return "SELECT " + select + " FROM qod_search('" + relation + ".main.contracts', " + args + ") " + tail;
+std::string Search(const std::string &args, const std::string &select = "document_id, _qdrant_score",
+                   const std::string &tail = "ORDER BY _qdrant_score DESC", const std::string &relation = "search_docs") {
+	return "SELECT " + select + " FROM qdrant_search('" + relation + ".main.contracts', " + args + ") " + tail;
 }
 
 std::string Hits(const std::string &points) {
@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
 		Backend().Reset();
 		ExpectTrue("prepare a keyword search", !user.Prepare(Search("query => " + kKeyword + ", k => 2"))->HasError());
 		ExpectTrue("prepare a hybrid search", !user.Prepare(Search("query => " + kHybrid + ", k => 2"))->HasError());
-		Contains("explain a hybrid search", RunSql(user, "EXPLAIN " + Search("query => " + kHybrid + ", k => 2")), "QOD_SEARCH");
+		Contains("explain a hybrid search", RunSql(user, "EXPLAIN " + Search("query => " + kHybrid + ", k => 2")), "QDRANT_SEARCH");
 		Expect("no request before execution", Calls(), "0");
 	}
 
@@ -74,7 +74,7 @@ int main(int argc, char **argv) {
 	// whole collection), the text trimmed, k as the limit.
 	Backend().Reset();
 	Backend().replies = {Reply(200, Hits(kHit1 + "," + kHit2))};
-	Expect("keyword rows", RunSql(user, Search("query => qod_bm25('body_bm25', '  merger agreement \n'), "
+	Expect("keyword rows", RunSql(user, Search("query => qdrant_bm25('body_bm25', '  merger agreement \n'), "
 	                                           "filter_sql => 'status = ''active''', k => 2")),
 	       "d1|7.1,d2|5.6");
 	Expect("keyword request", Body(0),
@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
 	Backend().Reset();
 	Backend().replies = {Reply(200, Hits(kHit1))};
 	Expect("prefetch_k as given",
-	       RunSql(user, Search("query => qod_rrf([" + kKeyword + ", " + kDense + "], prefetch_k => 50), k => 10", "document_id", "")),
+	       RunSql(user, Search("query => qdrant_rrf([" + kKeyword + ", " + kDense + "], prefetch_k => 50), k => 10", "document_id", "")),
 	       "d1");
 	Contains("prefetch limit 50", Body(0), "\"limit\":50}");
 	Contains("top-level limit k, no filter without filter_sql", Body(0), "\"query\":{\"rrf\":{}},\"limit\":10,");
@@ -116,7 +116,7 @@ int main(int argc, char **argv) {
 	Backend().Reset();
 	Backend().replies = {Reply(200, Hits(kHit1))};
 	Expect("hybrid of two keyword branches",
-	       RunSql(user, Search("query => qod_rrf([" + kKeyword + ", qod_bm25('title_bm25', 'deal')]), "
+	       RunSql(user, Search("query => qdrant_rrf([" + kKeyword + ", qdrant_bm25('title_bm25', 'deal')]), "
 	                           "filter_sql => 'status = ''active''', k => 2",
 	                           "document_id", "")),
 	       "d1");
@@ -138,7 +138,7 @@ int main(int argc, char **argv) {
 	Backend().Reset();
 	Backend().replies = {Reply(200, Hits(kHit1))};
 	Expect("hybrid with options",
-	       RunSql(user, Search("query => qod_rrf([" + kKeyword + ", qod_bm25('title_bm25', 'deal')]), "
+	       RunSql(user, Search("query => qdrant_rrf([" + kKeyword + ", qdrant_bm25('title_bm25', 'deal')]), "
 	                           "filter_sql => 'status = ''active''', k => 2",
 	                           "document_id", "", "tuned_docs")),
 	       "d1");
@@ -151,7 +151,7 @@ int main(int argc, char **argv) {
 	Backend().Reset();
 	Backend().replies = {Reply(200, Hits(kHit1))};
 	Expect("title_bm25 alone, no options declared",
-	       RunSql(user, Search("query => qod_bm25('title_bm25', 'deal'), k => 2", "document_id", "", "tuned_docs")), "d1");
+	       RunSql(user, Search("query => qdrant_bm25('title_bm25', 'deal'), k => 2", "document_id", "", "tuned_docs")), "d1");
 	Contains("no query.options", Body(0), "{\"query\":{\"text\":\"deal\",\"model\":\"qdrant/bm25\"},\"using\":\"title_bm25\"",
 	         "\"options\"");
 
@@ -193,10 +193,10 @@ int main(int argc, char **argv) {
 	// The guarantee gate: before any other per-branch check and any I/O, prepare included.
 	const std::string gate = "search_query_unsupported: keyword search is not enabled for this source";
 	Backend().Reset();
-	for (auto query : {kKeyword, kHybrid, std::string("qod_bm25('no_such', '')"), std::string("qod_rrf([") + kKeyword + "])"}) {
+	for (auto query : {kKeyword, kHybrid, std::string("qdrant_bm25('no_such', '')"), std::string("qdrant_rrf([") + kKeyword + "])"}) {
 		auto refusal = RunSql(user, Search("query => " + query + ", k => 2", "document_id", "", "staged_docs"));
 		Contains("gate: " + query.substr(0, 20), refusal, gate);
-		Contains("gate names no backend: " + query.substr(0, 20), refusal, gate, "qdrant");
+		Contains("gate names no backend: " + query.substr(0, 20), refusal, gate, "qdrant.internal");
 	}
 	Contains("gate at prepare", user.Prepare(Search("query => " + kKeyword, "document_id", "", "staged_docs"))->GetError(), gate);
 	Expect("zero requests behind the gate", Calls(), "0");
@@ -206,22 +206,22 @@ int main(int argc, char **argv) {
 	Backend().Reset();
 	Backend().replies = {Reply(200, Hits(kHit1))};
 	Expect("dense-only fusion on the exact_isolated source",
-	       RunSql(user, Search("query => qod_rrf([" + kDense + ", " + kDense + "]), k => 2", "document_id", "", "staged_docs")), "d1");
+	       RunSql(user, Search("query => qdrant_rrf([" + kDense + ", " + kDense + "]), k => 2", "document_id", "", "staged_docs")), "d1");
 	Contains("dense-only fusion carries no corpus", Body(0), "\"query\":{\"rrf\":{}}", "\"params\"");
 
 	// Every other refusal of contract section 2, in its wording, at bind, with zero requests.
 	Backend().Reset();
 	std::vector<std::pair<std::string, std::string>> refusals = {
-	    {"NULL", "query must be qod_dense, qod_bm25 or qod_rrf"},
-	    {"qod_bm25('body_bm25', NULL)", "query must be qod_dense, qod_bm25 or qod_rrf"},
-	    {"qod_rrf([" + kKeyword + "])", "qod_rrf takes 2..4 branches"},
-	    {"qod_rrf([qod_rrf([" + kKeyword + ", " + kDense + "]), " + kDense + "])", "qod_rrf branches must be qod_dense or qod_bm25"},
-	    {"qod_bm25('text_dense', 'merger')", "qod_bm25 names a vector the relation does not declare as sparse"},
-	    {"qod_dense('body_bm25', " + Vector(768) + ")", "qod_dense names a vector the relation does not declare"},
-	    {"qod_bm25('body_bm25', ' \t ')", "the query text must be 1..4096 bytes"},
-	    {"qod_bm25('body_bm25', repeat('a', 4097))", "the query text must be 1..4096 bytes"},
-	    {"qod_rrf([" + kKeyword + ", " + kDense + "], prefetch_k => 1), k => 10", "prefetch_k must be in 10..1000"},
-	    {"qod_rrf([" + kKeyword + ", " + kDense + "], prefetch_k => 1001)", "prefetch_k must be in 10..1000"},
+	    {"NULL", "query must be qdrant_dense, qdrant_bm25 or qdrant_rrf"},
+	    {"qdrant_bm25('body_bm25', NULL)", "query must be qdrant_dense, qdrant_bm25 or qdrant_rrf"},
+	    {"qdrant_rrf([" + kKeyword + "])", "qdrant_rrf takes 2..4 branches"},
+	    {"qdrant_rrf([qdrant_rrf([" + kKeyword + ", " + kDense + "]), " + kDense + "])", "qdrant_rrf branches must be qdrant_dense or qdrant_bm25"},
+	    {"qdrant_bm25('text_dense', 'merger')", "qdrant_bm25 names a vector the relation does not declare as sparse"},
+	    {"qdrant_dense('body_bm25', " + Vector(768) + ")", "qdrant_dense names a vector the relation does not declare"},
+	    {"qdrant_bm25('body_bm25', ' \t ')", "the query text must be 1..4096 bytes"},
+	    {"qdrant_bm25('body_bm25', repeat('a', 4097))", "the query text must be 1..4096 bytes"},
+	    {"qdrant_rrf([" + kKeyword + ", " + kDense + "], prefetch_k => 1), k => 10", "prefetch_k must be in 10..1000"},
+	    {"qdrant_rrf([" + kKeyword + ", " + kDense + "], prefetch_k => 1001)", "prefetch_k must be in 10..1000"},
 	};
 	for (auto &r : refusals) {
 		Contains("refused: " + r.first.substr(0, 40), RunSql(user, Search("query => " + r.first)),
@@ -244,14 +244,14 @@ int main(int argc, char **argv) {
 	Expect("five bytes of text at most", RunSql(user, "SET GLOBAL search_max_query_text_bytes = 5"), "");
 	Expect("prefetch_k 50 at most", RunSql(user, "SET GLOBAL search_max_prefetch_k = 50"), "");
 	Backend().Reset();
-	Contains("search_max_fusion_branches", RunSql(user, Search("query => qod_rrf([" + kDense + "," + kDense + "," + kDense + "])")),
-	         "search_query_unsupported: qod_rrf takes 2..2 branches");
-	Contains("search_max_query_text_bytes", RunSql(user, Search("query => qod_bm25('body_bm25', 'merger')")),
+	Contains("search_max_fusion_branches", RunSql(user, Search("query => qdrant_rrf([" + kDense + "," + kDense + "," + kDense + "])")),
+	         "search_query_unsupported: qdrant_rrf takes 2..2 branches");
+	Contains("search_max_query_text_bytes", RunSql(user, Search("query => qdrant_bm25('body_bm25', 'merger')")),
 	         "search_query_unsupported: the query text must be 1..5 bytes");
 	Expect("zero requests over the keyword and fusion limits", Calls(), "0");
 	Backend().replies = {Reply(200, Hits(kHit1))};
 	Expect("default prefetch_k capped by search_max_prefetch_k",
-	       RunSql(user, Search("query => qod_rrf([qod_bm25('body_bm25', 'deal'), " + kDense + "]), k => 10", "document_id", "")), "d1");
+	       RunSql(user, Search("query => qdrant_rrf([qdrant_bm25('body_bm25', 'deal'), " + kDense + "]), k => 10", "document_id", "")), "d1");
 	Contains("prefetch limit 50", Body(0), "\"limit\":50}");
 	for (auto name : {"search_max_fusion_branches", "search_max_query_text_bytes", "search_max_prefetch_k"}) {
 		Expect(std::string("reset ") + name, RunSql(user, std::string("RESET ") + name), "");
@@ -259,13 +259,13 @@ int main(int argc, char **argv) {
 	Expect("the request budget covers the whole body", RunSql(user, "SET GLOBAL search_max_request_bytes = 1024"), "");
 	Backend().Reset();
 	Contains("a keyword request over search_max_request_bytes",
-	         RunSql(user, Search("query => qod_bm25('body_bm25', repeat('a', 1500))")), "search_budget_exceeded: ");
+	         RunSql(user, Search("query => qdrant_bm25('body_bm25', repeat('a', 1500))")), "search_budget_exceeded: ");
 	Expect("is never sent", Calls(), "0");
 	Expect("reset the request budget", RunSql(user, "RESET search_max_request_bytes"), "");
 
 	// The text as a prepared parameter: checked at every execution.
 	Expect("prepare with the text as a parameter",
-	       RunSql(user, "PREPARE kw AS " + Search("query => qod_bm25('body_bm25', ?), k => 2", "document_id", "")), "");
+	       RunSql(user, "PREPARE kw AS " + Search("query => qdrant_bm25('body_bm25', ?), k => 2", "document_id", "")), "");
 	Backend().Reset();
 	Backend().replies = {Reply(200, Hits(kHit1))};
 	Expect("execute binds the text", RunSql(user, "EXECUTE kw('merger')"), "d1");
@@ -274,7 +274,7 @@ int main(int argc, char **argv) {
 	Contains("a blank text refused at execution", RunSql(user, "EXECUTE kw('   ')"),
 	         "search_query_unsupported: the query text must be 1..4096 bytes");
 	Contains("a NULL text refused at execution", RunSql(user, "EXECUTE kw(NULL)"),
-	         "search_query_unsupported: query must be qod_dense, qod_bm25 or qod_rrf");
+	         "search_query_unsupported: query must be qdrant_dense, qdrant_bm25 or qdrant_rrf");
 	Expect("and sends nothing", Calls(), "0");
 
 	// Transport failures of keyword and hybrid requests: a retryable status retried, the others coded.
@@ -290,11 +290,11 @@ int main(int argc, char **argv) {
 	Contains("names neither the reply nor the key", rejected, "search_source_unavailable", "test-key");
 	Expect("a 400 is not retried", Calls(), "1");
 	Backend().Reset();
-	Backend().replies = {Broken(qod_qdrant::Failure::Timeout)};
+	Backend().replies = {Broken(duckdb_qdrant::Failure::Timeout)};
 	Contains("a keyword search timed out", RunSql(user, Search("query => " + kKeyword + ", k => 2", "document_id", "")),
 	         "search_deadline_exceeded: the search source did not answer in time");
 	Backend().Reset();
-	Backend().replies = {Broken(qod_qdrant::Failure::TooLarge)};
+	Backend().replies = {Broken(duckdb_qdrant::Failure::TooLarge)};
 	Contains("a keyword response too large", RunSql(user, Search("query => " + kKeyword + ", k => 2", "document_id", "")),
 	         "search_budget_exceeded: the search response is larger than search_max_response_bytes");
 	Backend().Reset();

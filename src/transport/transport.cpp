@@ -9,7 +9,7 @@
 #include <iterator>
 #include <mutex>
 #ifdef _WIN32
-#if defined(QOD_QDRANT_TESTING)
+#if defined(DUCKDB_QDRANT_TESTING)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -22,7 +22,7 @@
 #include <unistd.h>
 #endif
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 const char *FailureName(Failure failure) {
 	switch (failure) {
@@ -105,7 +105,7 @@ ProxySetting ProxyFromEnv() {
 		invalid.reason = std::string(kProxyAuthFileEnv) + " is set but " + kProxyEnv + " is not";
 		return invalid;
 	}
-	// The C++ library, never DuckDB's file system, as for QOD_QDRANT_CA_FILE.
+	// The C++ library, never DuckDB's file system, as for DUCKDB_QDRANT_CA_FILE.
 	std::ifstream in(file, std::ios::binary);
 	std::string content;
 	if (in) {
@@ -122,7 +122,7 @@ ProxySetting ProxyFromEnv() {
 	return setting;
 }
 
-#ifdef QOD_QDRANT_TESTING
+#ifdef DUCKDB_QDRANT_TESTING
 namespace {
 std::mutex &FactoryMutex() {
 	static std::mutex mutex;
@@ -140,7 +140,7 @@ void SetTransportFactoryForTesting(TransportFactory factory) {
 }
 
 void AppendRequestLog(const std::string &line) {
-	auto path = std::getenv("QOD_QDRANT_TEST_REQUEST_LOG");
+	auto path = std::getenv("DUCKDB_QDRANT_TEST_REQUEST_LOG");
 	if (!path || !*path) {
 		return;
 	}
@@ -174,7 +174,7 @@ void AppendRequestLog(const std::string &line) {
 #endif
 
 std::unique_ptr<Transport> MakeTransport(const std::string &endpoint, const std::string &api_key) {
-#ifdef QOD_QDRANT_TESTING
+#ifdef DUCKDB_QDRANT_TESTING
 	{
 		std::lock_guard<std::mutex> lock(FactoryMutex());
 		if (Factory()) {
@@ -182,8 +182,8 @@ std::unique_ptr<Transport> MakeTransport(const std::string &endpoint, const std:
 		}
 	}
 #endif
-	auto ca = std::getenv("QOD_QDRANT_CA_FILE");
+	auto ca = std::getenv("DUCKDB_QDRANT_CA_FILE");
 	return MakeHttpTransport(endpoint, api_key, ca ? ca : "", ProxyFromEnv());
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

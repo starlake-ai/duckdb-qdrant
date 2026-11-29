@@ -1,11 +1,11 @@
-// qod_search(..., request := '<json>') on the standalone host: exactly one of query and request, the text cap,
+// qdrant_search(..., request := '<json>') on the standalone host: exactly one of query and request, the text cap,
 // the profile gate, the guarded body that reaches Qdrant (filter_sql ANDed on every level, no IDF corpus, k,
 // declared payload, no vectors), an ATTACH's REQUEST_FIELDS, and the point id pre-check under filter_sql.
 #include "check.hpp"
 #include "fake_transport.hpp"
 #include "standalone_engine.hpp"
 
-using namespace qod_qdrant_test;
+using namespace duckdb_qdrant_test;
 
 namespace {
 std::string Raw(const std::string &alias, const std::string &request, const std::string &extra = ", k => 2",
@@ -14,7 +14,7 @@ std::string Raw(const std::string &alias, const std::string &request, const std:
 	for (auto c : request) {
 		doubled += c == '\'' ? std::string("''") : std::string(1, c);
 	}
-	return "SELECT " + select + " FROM qod_search('" + alias + ".main.contracts', request => '" + doubled + "'" + extra +
+	return "SELECT " + select + " FROM qdrant_search('" + alias + ".main.contracts', request => '" + doubled + "'" + extra +
 	       ") ORDER BY 1";
 }
 
@@ -66,11 +66,11 @@ int main(int argc, char **argv) {
 	// Exactly one of query and request; the text cap; the profile gate. All before any request.
 	Backend().Reset();
 	Contains("RequestAndQueryTogetherRefused",
-	         RunSql(user, Raw("search_docs", kDoc, ", query => qod_bm25('body_bm25', 'x'), k => 2")),
+	         RunSql(user, Raw("search_docs", kDoc, ", query => qdrant_bm25('body_bm25', 'x'), k => 2")),
 	         "search_query_unsupported: pass exactly one of query or request");
 	Contains("neither query nor request keeps the query shape refusal",
-	         RunSql(user, "SELECT document_id FROM qod_search('search_docs.main.contracts', k => 2)"),
-	         "search_query_unsupported: query must be qod_dense, qod_bm25 or qod_rrf");
+	         RunSql(user, "SELECT document_id FROM qdrant_search('search_docs.main.contracts', k => 2)"),
+	         "search_query_unsupported: query must be qdrant_dense, qdrant_bm25 or qdrant_rrf");
 	Expect("lower the request text cap", RunSql(user, "SET GLOBAL search_max_request_text_bytes = 16"), "");
 	Contains("RequestOverTextLimitRefused", RunSql(user, Raw("search_docs", kDoc)),
 	         "search_query_unsupported: request: must be at most 16 bytes");
@@ -178,7 +178,7 @@ int main(int argc, char **argv) {
 
 	// Transport failures: a failed pre-check stops before the search; a refused search is an error, not rows.
 	Backend().Reset();
-	Backend().replies = {Broken(qod_qdrant::Failure::Other)};
+	Backend().replies = {Broken(duckdb_qdrant::Failure::Other)};
 	Contains("a failed pre-check", RunSql(user, Raw("search_docs", "{\"query\":57,\"using\":\"body_bm25\"}")),
 	         "search_source_unavailable");
 	Expect("no search after a failed pre-check", std::to_string(Backend().CallCount()), "1");

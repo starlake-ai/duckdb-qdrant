@@ -10,10 +10,10 @@
 #include <utility>
 #include <vector>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 //! The deployment allowlist: comma separated exact endpoints; unset or blank is open (open-allowlist design 3).
-constexpr const char *kAllowlistEnv = "QOD_QDRANT_ALLOWED_ENDPOINTS";
+constexpr const char *kAllowlistEnv = "DUCKDB_QDRANT_ALLOWED_ENDPOINTS";
 constexpr size_t kMaxEndpointChars = 2048;
 extern const char *const kEndpointSyntaxRule;
 extern const char *const kOpenAllowlistWarning;
@@ -110,10 +110,10 @@ struct ConfigResult {
 
 //! Why `endpoint` is not an http(s)://host[:port][/path] endpoint (Plan 2's QdrantEndpoint.syntaxError), or none.
 std::optional<std::string> EndpointSyntaxError(const std::string &endpoint);
-//! The allowlist of a QOD_QDRANT_ALLOWED_ENDPOINTS value and how many entries were dropped as not being
+//! The allowlist of a DUCKDB_QDRANT_ALLOWED_ENDPOINTS value and how many entries were dropped as not being
 //! endpoints. Null or blank is open; a value whose every entry is malformed accepts nothing.
 std::pair<EndpointAllowlist, size_t> ParseAllowlist(const char *raw);
 //! Plan 2's QdrantConfig.parse: the config `raw` declares, or every rule it breaks.
 ConfigResult ParseConfig(const std::string &raw, const EndpointAllowlist &allowlist);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

@@ -5,7 +5,7 @@
 
 #include <string>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 constexpr const char *kSecretType = "qdrant";
 
@@ -16,4 +16,4 @@ void RegisterSecretType(duckdb::ExtensionLoader &loader);
 //! Runs inside a statement: `context` must have an active transaction.
 std::string ReadApiKey(duckdb::ClientContext &context, const std::string &secret_name);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

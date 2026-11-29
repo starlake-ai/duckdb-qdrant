@@ -18,7 +18,7 @@
 #include "errors.hpp"
 #include "function_classes.hpp"
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 using namespace duckdb;
 
 namespace {
@@ -346,4 +346,4 @@ FilterExpr BindFilterSql(ClientContext &context, const std::string &sql, const C
 	return Simplify(*lowered);
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

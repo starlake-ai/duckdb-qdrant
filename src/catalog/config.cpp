@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <map>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 const char *FieldTypeSql(FieldType type) {
 	switch (type) {
@@ -751,7 +751,7 @@ const char *const kEndpointSyntaxRule =
     "endpoint must be http(s)://host[:port][/path] with a lowercase host, path segments of [A-Za-z0-9._~-] and no "
     "query, fragment, userinfo or trailing /";
 const char *const kOpenAllowlistWarning =
-    "QOD_QDRANT_ALLOWED_ENDPOINTS is unset or empty: any http or https Qdrant endpoint is accepted";
+    "DUCKDB_QDRANT_ALLOWED_ENDPOINTS is unset or empty: any http or https Qdrant endpoint is accepted";
 
 std::optional<std::string> EndpointSyntaxError(const std::string &endpoint) {
 	// Plan 2's MaxLength (QdrantEndpoint.scala), in UTF-16 units, checked before the syntax.
@@ -894,4 +894,4 @@ ConfigResult ParseConfig(const std::string &raw, const EndpointAllowlist &allowl
 	return result;
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

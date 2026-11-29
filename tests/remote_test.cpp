@@ -12,14 +12,14 @@
 #include <cstdio>
 #include <thread>
 
-using namespace qod_qdrant;
-using namespace qod_qdrant_test;
+using namespace duckdb_qdrant;
+using namespace duckdb_qdrant_test;
 
 namespace {
 //! What `f` writes to stderr (fd 2) while it runs.
 template <class F>
 std::string StderrOf(F f) {
-	auto path = MakeTempFile("qod_qdrant_remote_stderr_");
+	auto path = MakeTempFile("duckdb_qdrant_remote_stderr_");
 	int fd = open(path.c_str(), O_WRONLY | O_TRUNC | O_BINARY);
 	int saved = dup(2);
 	dup2(fd, 2);
@@ -38,8 +38,8 @@ int main() {
 	duckdb::Connection con(db);
 	auto &context = *con.context;
 	InstallFakeTransport();
-	auto log_path = MakeTempFile("qod_qdrant_remote_test_");
-	setenv("QOD_QDRANT_TEST_REQUEST_LOG", log_path.c_str(), 1);
+	auto log_path = MakeTempFile("duckdb_qdrant_remote_test_");
+	setenv("DUCKDB_QDRANT_TEST_REQUEST_LOG", log_path.c_str(), 1);
 
 	RemoteTarget target {"fs-1", "https://qdrant.internal:6333", "key-abc", EndpointAllowlist {false, {"https://qdrant.internal:6333"}}};
 	SearchLimits limits;

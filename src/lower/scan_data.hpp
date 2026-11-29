@@ -14,13 +14,13 @@
 #include <string>
 #include <vector>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 extern const char *const kSchemaMismatch;
 //! The tenant text of a response over the parse budget (ResponseBudgetError): search_budget_exceeded.
 extern const char *const kResponseOverBudget;
 
-//! The bind data of both scans: the plain scroll (unbounded) and qod_search (bounded, top-k). Bind does no
+//! The bind data of both scans: the plain scroll (unbounded) and qdrant_search (bounded, top-k). Bind does no
 //! I/O. Core hands it the scan's row policies at post_bind; it lowers P AND U (and, for a search, the
 //! statistics corpus P), keeps the result as the only filters it will ever send, and seals them
 //! together with the policy digest, the config digest, the source's guarantee, the collection generation
@@ -32,12 +32,12 @@ public:
 
 	QdrantTableEntry &table;
 	bool bounded;
-	//! qod_search only: U and its fields, the validated query (prefetch_k resolved for hybrid), k.
+	//! qdrant_search only: U and its fields, the validated query (prefetch_k resolved for hybrid), k.
 	FilterExpr user_filter;
 	std::set<size_t> user_fields;
 	SearchQuery query;
 	int64_t k = 0;
-	//! qod_search(request := ...) only, instead of `query`: the checked raw request, and its key for the seal
+	//! qdrant_search(request := ...) only, instead of `query`: the checked raw request, and its key for the seal
 	//! and Equals (the checked request text and the source's enabled request fields).
 	std::optional<CheckedRequest> raw;
 	std::string raw_key;
@@ -113,4 +113,4 @@ DecodedRow CheckedRow(const QdrantPoint &point, const QdrantScanData &data, cons
 //! Moves buffered rows into `output` from index `out` on, up to STANDARD_VECTOR_SIZE.
 void EmitBuffered(ScanState &state, const CollectionSpec &spec, duckdb::DataChunk &output, duckdb::idx_t &out);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

@@ -1,4 +1,4 @@
-// The guard of raw Qdrant requests (qod_search(request := ...)): what it refuses at bind, what it reports to core
+// The guard of raw Qdrant requests (qdrant_search(request := ...)): what it refuses at bind, what it reports to core
 // (filter fields, point ids, keyword), and the body it writes once the row policy is known: F on every level,
 // C as the corpus of keyword levels only, a Document's declared options, limit k, declared payload only.
 #include "ast/json.hpp"
@@ -8,8 +8,8 @@
 #include "lower/filter_expr.hpp"
 #include "lower/request_guard.hpp"
 
-using namespace qod_qdrant;
-using namespace qod_qdrant_test;
+using namespace duckdb_qdrant;
+using namespace duckdb_qdrant_test;
 
 namespace {
 CollectionSpec spec;

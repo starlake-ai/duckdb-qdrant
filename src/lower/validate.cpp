@@ -5,7 +5,7 @@
 
 #include <algorithm>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 using namespace duckdb;
 
 namespace {
@@ -59,14 +59,14 @@ QueryBranch CheckedBranch(const RawBranch &raw, const CollectionSpec &spec, cons
 	if (raw.kind == RawKind::Dense) {
 		auto vector_spec = spec.FindVector(branch.vector_name);
 		if (!vector_spec) {
-			Refuse("qod_dense names a vector the relation does not declare");
+			Refuse("qdrant_dense names a vector the relation does not declare");
 		}
 		branch.kind = QueryBranch::Kind::Dense;
 		branch.vector = CheckedVector(*raw.vector, *vector_spec);
 		return branch;
 	}
 	if (!spec.FindSparseVector(branch.vector_name)) {
-		Refuse("qod_bm25 names a vector the relation does not declare as sparse");
+		Refuse("qdrant_bm25 names a vector the relation does not declare as sparse");
 	}
 	branch.kind = QueryBranch::Kind::Bm25;
 	branch.text = TrimAsciiWhitespace(StringValue::Get(*raw.text));
@@ -145,11 +145,11 @@ SearchQuery ValidateQuery(const Value &query, const CollectionSpec &spec, bool a
 	if (*kind == RawKind::Rrf) {
 		// 3. The branch count, 4. the branch kinds (no RRF inside RRF).
 		if (raw.size() < 2 || int64_t(raw.size()) > limits.max_fusion_branches) {
-			Refuse("qod_rrf takes 2.." + std::to_string(limits.max_fusion_branches) + " branches");
+			Refuse("qdrant_rrf takes 2.." + std::to_string(limits.max_fusion_branches) + " branches");
 		}
 		for (auto &b : raw) {
 			if (b.kind == RawKind::Rrf) {
-				Refuse("qod_rrf branches must be qod_dense or qod_bm25");
+				Refuse("qdrant_rrf branches must be qdrant_dense or qdrant_bm25");
 			}
 		}
 		result.mode = SearchQuery::Mode::Hybrid;
@@ -175,4 +175,4 @@ int64_t ResolvePrefetchK(const std::optional<int64_t> &requested, int64_t k, con
 	return value;
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

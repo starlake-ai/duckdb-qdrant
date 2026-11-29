@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace qod_qdrant_test {
+namespace duckdb_qdrant_test {
 
 inline int &Failures() {
 	static int failures = 0;
@@ -84,4 +84,4 @@ inline std::string Patch(const std::string &text, const std::string &from, const
 	return text.substr(0, at) + to + text.substr(at + from.size());
 }
 
-} // namespace qod_qdrant_test
+} // namespace duckdb_qdrant_test

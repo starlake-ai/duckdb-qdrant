@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <mutex>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 using namespace duckdb;
 
 namespace {
@@ -57,7 +57,7 @@ bool Passed(TableFunctionBindInput &input, const char *name) {
 
 //! The request a raw search reads (contract: lower/request_guard.hpp): a constant JSON text within
 //! search_max_request_text_bytes, checked by the guard against the source's enabled request fields, and refused
-//! under exact_isolated when any level is a keyword stage, as qod_bm25 is. All before any I/O.
+//! under exact_isolated when any level is a keyword stage, as qdrant_bm25 is. All before any I/O.
 CheckedRequest BindRequest(TableFunctionBindInput &input, QdrantTableEntry &table, const SearchLimits &limits) {
 	constexpr JsonLimits kRequestJsonLimits {32, 64, 100000};
 	auto value = Named(input, "request");
@@ -318,7 +318,7 @@ TableFunction SearchFunction() {
 	signature.AddKeywordOnly(Identifier("filter_sql"), LogicalType::VARCHAR, Value(""));
 	signature.AddKeywordOnly(Identifier("request"), LogicalType::VARCHAR, Value(LogicalType::VARCHAR));
 	signature.AddKeywordOnly(Identifier("k"), LogicalType::BIGINT, Value(LogicalType::BIGINT));
-	TableFunction function(Identifier("qod_search"), std::move(signature), SearchExecute, SearchBind, SearchInit);
+	TableFunction function(Identifier("qdrant_search"), std::move(signature), SearchExecute, SearchBind, SearchInit);
 	function.get_table_entry = TableEntryOf;
 	function.get_virtual_columns = VirtualColumnsOf;
 	function.projection_pushdown = true;
@@ -332,16 +332,16 @@ void RegisterSearchFunctions(ExtensionLoader &loader) {
 	loader.RegisterFunction(Bm25Function());
 	loader.RegisterFunction(RrfFunction());
 	loader.RegisterFunction(SearchFunction());
-	qod::RegisterBoundedFunction("qod_search");
+	qod::RegisterBoundedFunction("qdrant_search");
 	// Core freezes linked classes before serving; a later database open in the same process must not
 	// register again (it would throw).
 	static std::once_flag classes;
 	std::call_once(classes, [] {
-		qod::RegisterLinkedFunctionClass("qod_search", "table", qod::FunctionClass::Allowed);
-		qod::RegisterLinkedFunctionClass("qod_dense", "scalar", qod::FunctionClass::Allowed);
-		qod::RegisterLinkedFunctionClass("qod_bm25", "scalar", qod::FunctionClass::Allowed);
-		qod::RegisterLinkedFunctionClass("qod_rrf", "scalar", qod::FunctionClass::Allowed);
+		qod::RegisterLinkedFunctionClass("qdrant_search", "table", qod::FunctionClass::Allowed);
+		qod::RegisterLinkedFunctionClass("qdrant_dense", "scalar", qod::FunctionClass::Allowed);
+		qod::RegisterLinkedFunctionClass("qdrant_bm25", "scalar", qod::FunctionClass::Allowed);
+		qod::RegisterLinkedFunctionClass("qdrant_rrf", "scalar", qod::FunctionClass::Allowed);
 	});
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

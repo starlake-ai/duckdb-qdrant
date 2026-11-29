@@ -2,11 +2,11 @@
 
 #include "protected_scan.hpp"
 
-// The host interface: what the process that loads qod_qdrant provides. host/standalone implements it for plain
+// The host interface: what the process that loads qdrant provides. host/standalone implements it for plain
 // DuckDB. An embedding host (QoD's search node, for example) implements it with its own row policies: it
 // hands every scan its policies and seals it.
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 //! True when the host hands every scan its row policies and seals it. False standalone, where a DuckDB user
 //! owns their data and only filter_sql filters.
@@ -19,4 +19,4 @@ bool HostIsStandalone();
 //! call (it alone seals there), so no scan can seal itself.
 void HostSealUnprotected(qod::ProtectedScan &scan);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

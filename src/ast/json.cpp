@@ -7,7 +7,7 @@
 #include <limits>
 #include <set>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 JsonNode JsonNode::Null() {
 	return JsonNode();
@@ -592,4 +592,4 @@ std::string WriteJson(const JsonNode &value) {
 	return out;
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

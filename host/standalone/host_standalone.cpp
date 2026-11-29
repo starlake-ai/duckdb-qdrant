@@ -16,7 +16,7 @@ namespace qod {
 
 void ProtectedScan::RequireSealed() const {
 	if (!sealed_) {
-		throw duckdb::PermissionException("qod_qdrant: this scan was not sealed");
+		throw duckdb::PermissionException("qdrant: this scan was not sealed");
 	}
 }
 
@@ -51,7 +51,7 @@ Digest Sha256(const std::string &data) {
 	Digest out {};
 	unsigned int length = 0;
 	if (EVP_Digest(data.data(), data.size(), out.data(), &length, EVP_sha256(), nullptr) != 1 || length != out.size()) {
-		throw duckdb::InternalException("qod_qdrant: SHA-256 failed");
+		throw duckdb::InternalException("qdrant: SHA-256 failed");
 	}
 	return out;
 }
@@ -73,7 +73,7 @@ std::string Hex(const Digest &digest) {
 
 } // namespace qod
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 bool HostEnforcesPolicies() {
 	return false;
@@ -87,10 +87,10 @@ void HostSealUnprotected(qod::ProtectedScan &scan) {
 	qod::SealProtectedScan(scan, qod::PolicyDigest({}));
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant
 
 extern "C" {
-DUCKDB_CPP_EXTENSION_ENTRY(qod_qdrant, loader) {
-	qod_qdrant::QdrantExtension().Load(loader);
+DUCKDB_CPP_EXTENSION_ENTRY(qdrant, loader) {
+	duckdb_qdrant::QdrantExtension().Load(loader);
 }
 }

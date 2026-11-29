@@ -1,5 +1,5 @@
 // Request JSON is exact and deterministic; responses are read strictly (duplicate and unknown keys refused);
-// payloads are type checked against the registry; rows carry _qod_id and _qod_score.
+// payloads are type checked against the registry; rows carry _qdrant_id and _qdrant_score.
 #include "arrow/payload.hpp"
 #include "ast/request.hpp"
 #include "catalog/config.hpp"
@@ -9,8 +9,8 @@
 
 #include <functional>
 
-using namespace qod_qdrant;
-using namespace qod_qdrant_test;
+using namespace duckdb_qdrant;
+using namespace duckdb_qdrant_test;
 
 namespace {
 CollectionSpec spec;
@@ -359,7 +359,7 @@ int main(int argc, char **argv) {
 	                              virtuals.at(IdColumn()).type.ToString() + "," +
 	                              virtuals.at(ScoreColumn()).name.GetIdentifierName() + ":" +
 	                              virtuals.at(ScoreColumn()).type.ToString(),
-	       "_qod_id:VARCHAR,_qod_score:DOUBLE");
+	       "_qdrant_id:VARCHAR,_qdrant_score:DOUBLE");
 	{
 		// Sparse vector options: copied verbatim into query.options of every BM25 text query on that vector.
 		auto with_options = spec;

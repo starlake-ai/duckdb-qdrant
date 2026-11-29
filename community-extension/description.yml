@@ -1,18 +1,18 @@
 # Draft descriptor for the DuckDB Community Extensions repository.
 # To submit: open a pull request on https://github.com/duckdb/community-extensions that adds this file
-# as extensions/qod_qdrant/description.yml (drop this header comment if you like).
+# as extensions/qdrant/description.yml (drop this header comment if you like).
 #
 # Before submitting, check:
-# - repo.ref is the commit you want built (it is v0.1.0 here). Bump extension.version and repo.ref together.
+# - repo.ref is the commit you want built. It still points at v0.1.0, which was published as qod_qdrant:
+#   set it to the v0.2.0 commit (the first release named qdrant). Bump extension.version and repo.ref together.
 # - excluded_platforms mirrors exclude_archs in .github/workflows/MainDistributionPipeline.yml.
 # - If the community CI needs a pinned vcpkg for OpenSSL, add vcpkg_commit under extension (duckir does this).
-# - Decide the name first. "qdrant" is still free in the community repository; renaming after
-#   publication means users have to change their INSTALL and LOAD lines.
+# - "qdrant" was still free in the community repository on 2026-11-29. Check again before submitting.
 
 extension:
-  name: qod_qdrant
+  name: qdrant
   description: Search Qdrant collections from DuckDB with SQL. Vector, BM25 keyword and hybrid search, filters pushed down to Qdrant, results joinable with any table.
-  version: 0.1.0
+  version: 0.2.0
   language: C++
   build: cmake
   license: MIT
@@ -48,20 +48,23 @@ docs:
     }');
 
     -- The five most relevant documents, joined with data that lives outside Qdrant
-    SELECT d.title, d._qod_score, o.team
-    FROM qod_search('kb.main.docs', query := qod_bm25('body_en', 'refund policy'), k := 5) AS d
+    SELECT d.title, d._qdrant_score, o.team
+    FROM qdrant_search('kb.main.docs', query := qdrant_bm25('body_en', 'refund policy'), k := 5) AS d
     JOIN read_parquet('owners.parquet') AS o USING (doc_id)
-    ORDER BY d._qod_score DESC;
+    ORDER BY d._qdrant_score DESC;
   extended_description: |
-    qod_qdrant reads Qdrant collections as DuckDB tables and adds `qod_search`, which returns the top k points
+    The qdrant extension reads Qdrant collections as DuckDB tables and adds `qdrant_search`, which returns the top k points
     of a collection as rows you can join, filter and aggregate like any other table.
 
-    - Dense search with `qod_dense`, keyword search with Qdrant's server-side BM25 through `qod_bm25`,
-      and hybrid search with reciprocal rank fusion through `qod_rrf`.
+    - Dense search with `qdrant_dense`, keyword search with Qdrant's server-side BM25 through `qdrant_bm25`,
+      and hybrid search with reciprocal rank fusion through `qdrant_rrf`.
     - `filter_sql` runs inside Qdrant, so filtering happens before ranking.
     - Per-index BM25 options, so collections indexed in French, English or other languages can be searched together.
     - Read-only, TLS verified on every https endpoint, API keys kept in DuckDB secrets, an optional endpoint
       allowlist and forward proxy.
+
+    Built by Starlake, and also the search engine inside QoD (Quack on Demand). A community extension, not
+    affiliated with or endorsed by Qdrant.
 
     Documentation: https://starlake-ai.github.io/qod-qdrant/ and the
     [reference](https://github.com/starlake-ai/qod-qdrant/blob/main/docs/REFERENCE.md).

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>qod_qdrant</title>
+<title>qdrant: Qdrant search for DuckDB</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -157,7 +157,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
 
 <header class="hero">
   <div>
-    <h1 class="name">qod<span>_</span>qdrant</h1>
+    <h1 class="name">LOAD <span>qdrant</span></h1>
     <p class="tagline">Query Qdrant collections from DuckDB, with SQL.</p>
     <p class="lede">Attach a Qdrant instance, read its collections as tables, and rank them with dense, keyword (BM25) or hybrid search, all in the same SELECT that joins your other data.</p>
     <div class="chips">
@@ -178,9 +178,9 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
         <input type="range" id="k" min="1" max="10" value="5">
       </label>
     </div>
-    <pre id="sql" aria-live="polite"><span class="k">SELECT</span> title, _qod_score
-<span class="k">FROM</span> qod_search(<span class="s">'kb.main.docs'</span>,
-  query := qod_dense(<span class="s">'title_dense'</span>, <span class="n" id="qv">[0.62, 0.41]</span>),
+    <pre id="sql" aria-live="polite"><span class="k">SELECT</span> title, _qdrant_score
+<span class="k">FROM</span> qdrant_search(<span class="s">'kb.main.docs'</span>,
+  query := qdrant_dense(<span class="s">'title_dense'</span>, <span class="n" id="qv">[0.62, 0.41]</span>),
   k := <span class="n" id="ksql">5</span>);</pre>
     <p class="hits" id="hits"></p>
   </div>
@@ -188,15 +188,15 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
 
 <section aria-labelledby="what">
   <h2 id="what">What it does</h2>
-  <p class="intro">Each collection you declare becomes a DuckDB table. A plain scan reads its points; <code>qod_search</code> asks Qdrant for the top k and returns them as rows you can filter, join and aggregate.</p>
+  <p class="intro">Each collection you declare becomes a DuckDB table. A plain scan reads its points; <code>qdrant_search</code> asks Qdrant for the top k and returns them as rows you can filter, join and aggregate.</p>
   <div class="features">
     <div class="feature">
       <span class="where">SELECT * FROM kb.main.docs</span>
       <h3>Collections as tables</h3>
-      <p>Declared payload fields are typed columns (VARCHAR, BIGINT, BOOLEAN, DOUBLE). Point ids and scores come back as <code>_qod_id</code> and <code>_qod_score</code>.</p>
+      <p>Declared payload fields are typed columns (VARCHAR, BIGINT, BOOLEAN, DOUBLE). Point ids and scores come back as <code>_qdrant_id</code> and <code>_qdrant_score</code>.</p>
     </div>
     <div class="feature">
-      <span class="where">qod_dense · qod_bm25 · qod_rrf</span>
+      <span class="where">qdrant_dense · qdrant_bm25 · qdrant_rrf</span>
       <h3>Dense, keyword and hybrid</h3>
       <p>Search by vector, by BM25 keywords computed by Qdrant itself, or fuse several branches with reciprocal rank fusion in one request.</p>
     </div>
@@ -218,20 +218,20 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
     <div class="feature">
       <span class="where">CREATE SECRET (TYPE qdrant, ...)</span>
       <h3>Strict by default</h3>
-      <p>Unknown config keys are refused, error messages name the path and the rule but never a value, keys live in DuckDB secrets, and TLS is verified on every https endpoint. Endpoints are open until <a href="#env"><code>QOD_QDRANT_ALLOWED_ENDPOINTS</code></a> lists the ones allowed.</p>
+      <p>Unknown config keys are refused, error messages name the path and the rule but never a value, keys live in DuckDB secrets, and TLS is verified on every https endpoint. Endpoints are open until <a href="#env"><code>DUCKDB_QDRANT_ALLOWED_ENDPOINTS</code></a> lists the ones allowed.</p>
     </div>
   </div>
 </section>
 
 <section aria-labelledby="start">
   <h2 id="start">Quick start</h2>
-  <p class="intro">Until the community listing is live, download the file for your platform from the <a href="https://github.com/starlake-ai/qod-qdrant/releases/latest">latest release</a> (Linux x86_64 and arm64, macOS arm64, Windows x86_64 and arm64, for DuckDB 2.0.1) and <code>LOAD</code> it in a DuckDB started with <code>-unsigned</code>. On another version or platform, build it from source: <code>git clone --recurse-submodules https://github.com/starlake-ai/qod-qdrant</code>, then <code>GEN=ninja make release</code>, and load <code>build/release/extension/qod_qdrant/qod_qdrant.duckdb_extension</code> in a DuckDB started with <code>-unsigned</code>.</p>
+  <p class="intro">Until the community listing is live, download the file for your platform from the <a href="https://github.com/starlake-ai/qod-qdrant/releases/latest">latest release</a> (Linux x86_64 and arm64, macOS arm64, Windows x86_64 and arm64, for DuckDB 2.0.1) and <code>LOAD</code> it in a DuckDB started with <code>-unsigned</code>. On another version or platform, build it from source: <code>git clone --recurse-submodules https://github.com/starlake-ai/qod-qdrant</code>, then <code>GEN=ninja make release</code>, and load <code>build/release/extension/qdrant/qdrant.duckdb_extension</code> in a DuckDB started with <code>-unsigned</code>.</p>
   <div class="steps">
     <div class="step"><div>
       <h3>Install and load</h3>
 <pre><span class="c">-- once published to DuckDB community extensions</span>
-<span class="k">INSTALL</span> qod_qdrant <span class="k">FROM</span> community;
-<span class="k">LOAD</span> qod_qdrant;</pre>
+<span class="k">INSTALL</span> qdrant <span class="k">FROM</span> community;
+<span class="k">LOAD</span> qdrant;</pre>
     </div></div>
     <div class="step"><div>
       <h3>Store the API key as a secret</h3>
@@ -265,11 +265,11 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
     <div class="step"><div>
       <h3>Search</h3>
 <pre><span class="c">-- keyword search in French and English, fused, only active documents</span>
-<span class="k">SELECT</span> title, _qod_score
-<span class="k">FROM</span> qod_search(<span class="s">'kb.main.docs'</span>,
-  query := qod_rrf([
-    qod_bm25(<span class="s">'body_fr'</span>, <span class="s">'résiliation du contrat'</span>),
-    qod_bm25(<span class="s">'body_en'</span>, <span class="s">'résiliation du contrat'</span>)
+<span class="k">SELECT</span> title, _qdrant_score
+<span class="k">FROM</span> qdrant_search(<span class="s">'kb.main.docs'</span>,
+  query := qdrant_rrf([
+    qdrant_bm25(<span class="s">'body_fr'</span>, <span class="s">'résiliation du contrat'</span>),
+    qdrant_bm25(<span class="s">'body_en'</span>, <span class="s">'résiliation du contrat'</span>)
   ]),
   filter_sql := <span class="s">'status = ''active'''</span>,
   k := <span class="n">10</span>);</pre>
@@ -327,12 +327,12 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
     <table>
       <thead><tr><th>Name</th><th>What it is</th></tr></thead>
       <tbody>
-        <tr><td>qod_search(relation, query := ..., filter_sql := ..., k := ...)</td><td>Table function: the top k points of a declared table, best first, with every declared column, <code>_qod_id</code> and <code>_qod_score</code>.</td></tr>
-        <tr><td>qod_search(relation, request := '&lt;json&gt;', k := ...)</td><td>The same with a raw Qdrant <code>points/query</code> body instead of <code>query</code>.</td></tr>
-        <tr><td>qod_dense(vector_name, vector)</td><td>A dense branch: the query vector, checked against the declared dimensions.</td></tr>
-        <tr><td>qod_bm25(vector_name, text)</td><td>A keyword branch: Qdrant tokenizes the text with the index's declared options.</td></tr>
-        <tr><td>qod_rrf([branches], prefetch_k := ...)</td><td>Reciprocal rank fusion of 2 to <code>search_max_fusion_branches</code> branches (4 by default), dense or keyword.</td></tr>
-        <tr><td>_qod_id, _qod_score</td><td>The point id (decimal or UUID text) and Qdrant's score. Scores of dense, keyword and hybrid searches are not comparable with each other.</td></tr>
+        <tr><td>qdrant_search(relation, query := ..., filter_sql := ..., k := ...)</td><td>Table function: the top k points of a declared table, best first, with every declared column, <code>_qdrant_id</code> and <code>_qdrant_score</code>.</td></tr>
+        <tr><td>qdrant_search(relation, request := '&lt;json&gt;', k := ...)</td><td>The same with a raw Qdrant <code>points/query</code> body instead of <code>query</code>.</td></tr>
+        <tr><td>qdrant_dense(vector_name, vector)</td><td>A dense branch: the query vector, checked against the declared dimensions.</td></tr>
+        <tr><td>qdrant_bm25(vector_name, text)</td><td>A keyword branch: Qdrant tokenizes the text with the index's declared options.</td></tr>
+        <tr><td>qdrant_rrf([branches], prefetch_k := ...)</td><td>Reciprocal rank fusion of 2 to <code>search_max_fusion_branches</code> branches (4 by default), dense or keyword.</td></tr>
+        <tr><td>_qdrant_id, _qdrant_score</td><td>The point id (decimal or UUID text) and Qdrant's score. Scores of dense, keyword and hybrid searches are not comparable with each other.</td></tr>
       </tbody>
     </table>
   </div>
@@ -345,10 +345,10 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
     <table>
       <thead><tr><th>Variable</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr class="hl"><td>QOD_QDRANT_ALLOWED_ENDPOINTS</td><td>The endpoints an <code>ATTACH</code> may name, comma separated, each matched exactly. Unset or blank, any valid http or https endpoint is accepted, and the extension says so on stderr at load. Malformed entries are ignored; if every entry is malformed, no endpoint is accepted. Set it wherever the people writing SQL should not choose which hosts DuckDB connects to.</td></tr>
-        <tr><td>QOD_QDRANT_CA_FILE</td><td>A PEM bundle added to the system CA store, for an https endpoint whose certificate a private CA issued.</td></tr>
-        <tr><td>QOD_QDRANT_PROXY</td><td><code>http://host:port</code>: every Qdrant request goes through this forward proxy. https endpoints are tunnelled with <code>CONNECT</code>, so TLS stays end to end. An invalid value refuses every request rather than going around the proxy.</td></tr>
-        <tr><td>QOD_QDRANT_PROXY_AUTH_FILE</td><td>A file holding the proxy's Basic credentials, one line <code>user:password</code>.</td></tr>
+        <tr class="hl"><td>DUCKDB_QDRANT_ALLOWED_ENDPOINTS</td><td>The endpoints an <code>ATTACH</code> may name, comma separated, each matched exactly. Unset or blank, any valid http or https endpoint is accepted, and the extension says so on stderr at load. Malformed entries are ignored; if every entry is malformed, no endpoint is accepted. Set it wherever the people writing SQL should not choose which hosts DuckDB connects to.</td></tr>
+        <tr><td>DUCKDB_QDRANT_CA_FILE</td><td>A PEM bundle added to the system CA store, for an https endpoint whose certificate a private CA issued.</td></tr>
+        <tr><td>DUCKDB_QDRANT_PROXY</td><td><code>http://host:port</code>: every Qdrant request goes through this forward proxy. https endpoints are tunnelled with <code>CONNECT</code>, so TLS stays end to end. An invalid value refuses every request rather than going around the proxy.</td></tr>
+        <tr><td>DUCKDB_QDRANT_PROXY_AUTH_FILE</td><td>A file holding the proxy's Basic credentials, one line <code>user:password</code>.</td></tr>
       </tbody>
     </table>
   </div>
@@ -365,7 +365,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
     <ul class="plain">
       <li>Sources are read-only; the extension never writes to Qdrant.</li>
       <li>Budgets cap k, request and response size, deadline, concurrency and prefetch depth, each a DuckDB setting.</li>
-      <li>Endpoints are <code>http</code> or <code>https</code>; plain <code>http</code> sends the API key unencrypted, so keep it on a network you trust. Any endpoint is accepted until <a href="#env"><code>QOD_QDRANT_ALLOWED_ENDPOINTS</code></a> restricts them.</li>
+      <li>Endpoints are <code>http</code> or <code>https</code>; plain <code>http</code> sends the API key unencrypted, so keep it on a network you trust. Any endpoint is accepted until <a href="#env"><code>DUCKDB_QDRANT_ALLOWED_ENDPOINTS</code></a> restricts them.</li>
     </ul>
   </div>
 </section>
@@ -392,14 +392,14 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
     <div class="lane">
       <h3>Release <span class="pill next">planned</span></h3>
       <ul>
-        <li><code>INSTALL qod_qdrant FROM community</code></li>
+        <li><code>INSTALL qdrant FROM community</code></li>
       </ul>
     </div>
   </div>
 </section>
 
 <footer>
-  <span>qod_qdrant · MIT License · © 2026 Starlake AI</span>
+  <span>qdrant DuckDB extension · MIT License · © 2026 Starlake AI · Not affiliated with or endorsed by Qdrant</span>
   <span>Repository: <a href="https://github.com/starlake-ai/qod-qdrant">github.com/starlake-ai/qod-qdrant</a></span>
 </footer>
 

@@ -1,4 +1,4 @@
-# qod_qdrant reference
+# qdrant extension reference
 
 The details behind the [README](../README.md): every config key, every SQL function, the limits, and how the tests run.
 
@@ -23,20 +23,20 @@ Declare exactly the options your loader used to index the collection. Qdrant che
 
 | Name | What it is |
 |---|---|
-| `qod_search(relation, query := …, filter_sql := …, k := …)` | The top k points of a declared table, best first, with every declared column, `_qod_id` and `_qod_score`. |
-| `qod_search(relation, request := '<json>', k := …)` | The same with a raw Qdrant `points/query` body instead of `query`. It is checked before it is sent: `filter_sql` and `limit` k are applied on top of it, and a key outside the checked set is refused unless the `ATTACH` lists it in `REQUEST_FIELDS` (below). |
-| `qod_dense(vector_name, vector)` | A dense branch; the vector is checked against the declared dimensions. |
-| `qod_bm25(vector_name, text)` | A keyword branch, tokenized by Qdrant with the index's declared options. |
-| `qod_rrf([branches], prefetch_k := …)` | Reciprocal rank fusion of two or more branches. |
-| `_qod_id`, `_qod_score` | The point id (decimal or UUID text) and Qdrant's score. Scores of dense, keyword and hybrid searches are not comparable with each other. |
+| `qdrant_search(relation, query := …, filter_sql := …, k := …)` | The top k points of a declared table, best first, with every declared column, `_qdrant_id` and `_qdrant_score`. |
+| `qdrant_search(relation, request := '<json>', k := …)` | The same with a raw Qdrant `points/query` body instead of `query`. It is checked before it is sent: `filter_sql` and `limit` k are applied on top of it, and a key outside the checked set is refused unless the `ATTACH` lists it in `REQUEST_FIELDS` (below). |
+| `qdrant_dense(vector_name, vector)` | A dense branch; the vector is checked against the declared dimensions. |
+| `qdrant_bm25(vector_name, text)` | A keyword branch, tokenized by Qdrant with the index's declared options. |
+| `qdrant_rrf([branches], prefetch_k := …)` | Reciprocal rank fusion of two or more branches. |
+| `_qdrant_id`, `_qdrant_score` | The point id (decimal or UUID text) and Qdrant's score. Scores of dense, keyword and hybrid searches are not comparable with each other. |
 
 ## Good to know
 
 - RRF uses Qdrant's default constant unless a raw request sets `rrf.k` or weights.
 - Keyword statistics are computed per shard, so a document's score depends on its shard.
 - Budgets cap k, request and response size, deadline, concurrency and prefetch depth; each is a DuckDB setting (`search_max_k`, `search_deadline_ms`, …).
-- Endpoints are `http` or `https`. With `QOD_QDRANT_ALLOWED_ENDPOINTS` unset or blank, any valid endpoint is accepted; set, only the exact endpoints it lists (comma separated) are. Plain `http` sends the API key and the queries unencrypted, so use it only on a network you trust. `QOD_QDRANT_CA_FILE` adds a PEM bundle to the system CA store.
-- `QOD_QDRANT_PROXY=http://host:port` sends every Qdrant request through a forward proxy: `https` endpoints are tunnelled with `CONNECT`, so TLS stays end to end. `QOD_QDRANT_PROXY_AUTH_FILE` names a file holding the proxy's Basic credentials, one line `user:password`. An invalid value refuses every Qdrant request rather than going around the proxy.
+- Endpoints are `http` or `https`. With `DUCKDB_QDRANT_ALLOWED_ENDPOINTS` unset or blank, any valid endpoint is accepted; set, only the exact endpoints it lists (comma separated) are. Plain `http` sends the API key and the queries unencrypted, so use it only on a network you trust. `DUCKDB_QDRANT_CA_FILE` adds a PEM bundle to the system CA store.
+- `DUCKDB_QDRANT_PROXY=http://host:port` sends every Qdrant request through a forward proxy: `https` endpoints are tunnelled with `CONNECT`, so TLS stays end to end. `DUCKDB_QDRANT_PROXY_AUTH_FILE` names a file holding the proxy's Basic credentials, one line `user:password`. An invalid value refuses every Qdrant request rather than going around the proxy.
 - `REQUEST_FIELDS '["params.acorn", "query.sample"]'` on the `ATTACH` lets a raw `request` pass those keys unchecked; a pattern names the key at every `prefetch` level.
 - Persistent secrets (`CREATE PERSISTENT SECRET`) are stored unencrypted on disk by DuckDB; prefer a temporary secret.
 

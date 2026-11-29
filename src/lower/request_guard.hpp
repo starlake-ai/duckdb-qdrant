@@ -10,9 +10,9 @@
 #include <string>
 #include <vector>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
-//! A raw Qdrant points/query body (qod_search(request := ...)) checked at bind, before core hands the scan its
+//! A raw Qdrant points/query body (qdrant_search(request := ...)) checked at bind, before core hands the scan its
 //! row policies: every rule that needs no filter. `filter_fields` are the declared fields the request's own
 //! filter, formula and order_by read (reported to core as FieldUse::Kind::Filter, so a column policy on any of
 //! them refuses the statement), `point_ids` every point id it names (checked under the policy before the
@@ -50,4 +50,4 @@ bool IsRequestFieldPattern(const std::string &pattern);
 //! The REQUEST_FIELDS of an ATTACH: a JSON array of patterns; search_config_invalid otherwise.
 std::vector<std::string> ParseRequestFields(const std::string &text);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

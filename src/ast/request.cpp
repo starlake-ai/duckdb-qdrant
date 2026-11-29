@@ -1,6 +1,6 @@
 #include "ast/request.hpp"
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 namespace {
 
@@ -265,4 +265,4 @@ std::vector<QdrantPoint> ParseQueryResponse(const std::string &body) {
 	return Points(result, true);
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

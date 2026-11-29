@@ -1,12 +1,26 @@
 # Changelog
 
-All notable changes to qod_qdrant are listed here. The project follows [semantic versioning](https://semver.org/). While it is in preview (0.x), the SQL surface may change between minor versions, and each change of that kind is called out below.
+All notable changes to the `qdrant` DuckDB extension are listed here. The project follows [semantic versioning](https://semver.org/). While it is in preview (0.x), the SQL surface may change between minor versions, and each change of that kind is called out below.
 
 ## Unreleased
 
+Breaking: the extension and its SQL surface drop the `qod_` prefix, so the names mean something to people who don't use QoD. Rename these in your scripts:
+
+| 0.1.0 | Now |
+| --- | --- |
+| `LOAD qod_qdrant` | `LOAD qdrant` |
+| `qod_search` | `qdrant_search` |
+| `qod_dense`, `qod_bm25`, `qod_rrf` | `qdrant_dense`, `qdrant_bm25`, `qdrant_rrf` |
+| `_qod_id`, `_qod_score` | `_qdrant_id`, `_qdrant_score` |
+| `QOD_QDRANT_CA_FILE` | `DUCKDB_QDRANT_CA_FILE` |
+| `QOD_QDRANT_ALLOWED_ENDPOINTS` | `DUCKDB_QDRANT_ALLOWED_ENDPOINTS` |
+| `QOD_QDRANT_PROXY`, `QOD_QDRANT_PROXY_AUTH_FILE` | `DUCKDB_QDRANT_PROXY`, `DUCKDB_QDRANT_PROXY_AUTH_FILE` |
+
+`ATTACH ... (TYPE qdrant)`, secrets of type `qdrant`, the config keys, the `search_*` settings and the error codes don't change.
+
 ## 0.1.0 (2026-11-29)
 
-First preview.
+First preview, published as `qod_qdrant`.
 
 - `ATTACH 'qdrant:<id>' (TYPE qdrant, ...)` reads Qdrant collections as DuckDB tables, with declared payload fields as typed columns (VARCHAR, BIGINT, BOOLEAN, DOUBLE).
 - `qod_search` returns the top k points of a collection, with `_qod_id` and `_qod_score`, from a structured query or a checked raw Qdrant request.

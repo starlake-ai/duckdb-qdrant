@@ -6,7 +6,7 @@
 #include "duckdb/main/secret/secret_manager.hpp"
 #include "errors.hpp"
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 using namespace duckdb;
 
 namespace {
@@ -42,7 +42,7 @@ void RegisterSecretType(ExtensionLoader &loader) {
 	type.name = Identifier(kSecretType);
 	type.deserializer = KeyValueSecret::Deserialize<KeyValueSecret>;
 	type.default_provider = "config";
-	type.extension = "qod_qdrant";
+	type.extension = "qdrant";
 	loader.RegisterSecretType(type);
 
 	CreateSecretFunction function = {kSecretType, Identifier("config"), CreateFromConfig};
@@ -64,4 +64,4 @@ std::string ReadApiKey(ClientContext &context, const std::string &secret_name) {
 	return key.ToString();
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

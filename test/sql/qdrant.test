@@ -1,12 +1,12 @@
-# name: test/sql/qod_qdrant.test
+# name: test/sql/qdrant.test
 # description: the standalone extension loads, registers its functions and its secret type
-# group: [qod_qdrant]
+# group: [qdrant]
 
-require qod_qdrant
+require qdrant
 
 query I
 SELECT count(DISTINCT function_name) FROM duckdb_functions()
-WHERE function_name IN ('qod_search', 'qod_dense', 'qod_bm25', 'qod_rrf');
+WHERE function_name IN ('qdrant_search', 'qdrant_dense', 'qdrant_bm25', 'qdrant_rrf');
 ----
 4
 
