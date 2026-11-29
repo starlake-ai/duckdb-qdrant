@@ -152,7 +152,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
 
 <div class="status" role="note">
   <b>Preview</b>
-  <span>Not on DuckDB's community extensions yet. It runs inside QoD (Quack on Demand) and builds as a standalone DuckDB extension from source.</span>
+  <span>Not on DuckDB's community extensions yet. Prebuilt binaries for DuckDB 2.0.1 are on the <a href="https://github.com/starlake-ai/qod-qdrant/releases/latest">releases page</a>, and it also runs inside QoD (Quack on Demand).</span>
 </div>
 
 <header class="hero">
@@ -225,7 +225,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
 
 <section aria-labelledby="start">
   <h2 id="start">Quick start</h2>
-  <p class="intro">Until the community listing is live, build it from source: <code>git clone --recurse-submodules https://github.com/starlake-ai/qod-qdrant</code>, then <code>GEN=ninja make release</code>, and load <code>build/release/extension/qod_qdrant/qod_qdrant.duckdb_extension</code> in a DuckDB started with <code>-unsigned</code>.</p>
+  <p class="intro">Until the community listing is live, download the file for your platform from the <a href="https://github.com/starlake-ai/qod-qdrant/releases/latest">latest release</a> (Linux x86_64 and arm64, macOS arm64, Windows x86_64 and arm64, for DuckDB 2.0.1) and <code>LOAD</code> it in a DuckDB started with <code>-unsigned</code>. On another version or platform, build it from source: <code>git clone --recurse-submodules https://github.com/starlake-ai/qod-qdrant</code>, then <code>GEN=ninja make release</code>, and load <code>build/release/extension/qod_qdrant/qod_qdrant.duckdb_extension</code> in a DuckDB started with <code>-unsigned</code>.</p>
   <div class="steps">
     <div class="step"><div>
       <h3>Install and load</h3>

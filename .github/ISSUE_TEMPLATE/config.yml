@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://starlake-ai.github.io/qod-qdrant/
+    about: The website and the full reference, for how-to questions.
+  - name: Security vulnerability
+    url: https://github.com/starlake-ai/qod-qdrant/security/advisories/new
+    about: Please report security problems privately, not as an issue.

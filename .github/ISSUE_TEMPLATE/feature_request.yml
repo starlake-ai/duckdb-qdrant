@@ -1,0 +1,27 @@
+name: Feature request
+description: Something you'd like to do from SQL that qod_qdrant doesn't support yet.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The task, not the solution. For example, "rank support tickets by similarity to an incident and group them by team".
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: A workaround, a script around the Qdrant client, or nothing yet.
+  - type: textarea
+    id: sql
+    attributes:
+      label: The SQL you'd like to write
+      description: Optional, but it helps a lot to see the shape you have in mind.
+      render: sql
+  - type: input
+    id: qdrant
+    attributes:
+      label: Qdrant feature involved
+      description: If this maps to a Qdrant API or feature (for example multivectors, grouping, recommend), name it.

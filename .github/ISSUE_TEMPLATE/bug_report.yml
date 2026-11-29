@@ -1,0 +1,73 @@
+name: Bug report
+description: Something doesn't work as the README or the reference says it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. For a security problem, please don't use this form: follow [SECURITY.md](https://github.com/starlake-ai/qod-qdrant/blob/main/SECURITY.md) instead.
+        Please remove API keys, hostnames and payload data you can't share from everything you paste below.
+  - type: input
+    id: version
+    attributes:
+      label: qod_qdrant version
+      description: The release (for example v0.1.0) or the commit you built from.
+    validations:
+      required: true
+  - type: input
+    id: duckdb
+    attributes:
+      label: DuckDB version
+      description: The output of `SELECT version();`
+    validations:
+      required: true
+  - type: input
+    id: qdrant
+    attributes:
+      label: Qdrant version
+      description: For example 1.20.2, and whether it's self-hosted or Qdrant Cloud.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - linux_amd64
+        - linux_arm64
+        - osx_arm64
+        - windows_amd64
+        - windows_arm64
+        - Other (built from source)
+    validations:
+      required: true
+  - type: dropdown
+    id: host
+    attributes:
+      label: Where it runs
+      options:
+        - Standalone DuckDB (CLI or a client library)
+        - Inside QoD (Quack on Demand)
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: SQL to reproduce
+      description: The ATTACH (with its CONFIG) and the query, as small as you can make them.
+      render: sql
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: The error message or the wrong rows, as text rather than a screenshot.
+    validations:
+      required: true
