@@ -1,10 +1,8 @@
-// The query constructors through the real node hooks, on a tenant connection: qod_dense, qod_bm25 and
-// qod_rrf build one query type, unused fields NULL; prefetch_k is keyword-only with a NULL default; vector
-// names are constants; nothing is sent; all three are classed scalar allowed.
+// The query constructors on the standalone host: qod_dense, qod_bm25 and qod_rrf build one query type, unused
+// fields NULL; prefetch_k is keyword-only with a NULL default; vector names are constants; nothing is sent.
 #include "check.hpp"
-#include "engine.hpp"
 #include "fake_transport.hpp"
-#include "linked_function_classes.hpp"
+#include "standalone_engine.hpp"
 #include "lower/query.hpp"
 
 using namespace qod_qdrant_test;
@@ -25,9 +23,8 @@ std::string Rrf(const std::string &prefetch_k, const std::string &branches = kTw
 int main() {
 	InstallFakeTransport();
 	Engine e;
-	Expect("install", e.Install(), "true");
 	Backend().Reset();
-	auto &user = *e.user;
+	auto &user = *e.con;
 
 	Expect("QueryType()", qod_qdrant::QueryType().ToString(), kType);
 	Expect("qod_dense type", RunSql(user, "SELECT typeof(qod_dense('v', [1.5]::FLOAT[]))"), kType);
@@ -64,11 +61,6 @@ int main() {
 	Expect("prepare prefetch_k as a parameter",
 	       RunSql(user, "PREPARE p AS SELECT qod_rrf(" + kTwo + ", prefetch_k := ?).prefetch_k"), "");
 	Expect("execute binds prefetch_k", RunSql(user, "EXECUTE p(7)"), "7");
-	ExpectTrue("qod_bm25 classed allowed (scalar)",
-	           qod::LinkedFunctionClassOf("qod_bm25", "scalar") == qod::FunctionClass::Allowed);
-	ExpectTrue("qod_rrf classed allowed (scalar)", qod::LinkedFunctionClassOf("qod_rrf", "scalar") == qod::FunctionClass::Allowed);
-	ExpectTrue("qod_dense still classed allowed (scalar)",
-	           qod::LinkedFunctionClassOf("qod_dense", "scalar") == qod::FunctionClass::Allowed);
 	Expect("building query values sends nothing", std::to_string(Backend().CallCount()), "0");
 
 	return Finish();

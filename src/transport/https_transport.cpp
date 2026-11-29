@@ -170,6 +170,9 @@ bool IsTlsError(httplib::Error error) {
 	       error == httplib::Error::SSLServerVerification || error == httplib::Error::SSLServerHostnameVerification;
 }
 
+//! How long after the deadline httplib's own read, write and request timeouts end (see Post).
+constexpr int64_t kTimeoutMarginMs = 100;
+
 //! Failures of the connection itself, the only retryable transport failures.
 bool IsConnectionError(httplib::Error error) {
 	return error == httplib::Error::Connection || error == httplib::Error::Read || error == httplib::Error::Write ||
@@ -249,11 +252,16 @@ public:
 		// each keeps both within the deadline.
 		auto connect_ms = remaining / 2;
 		client.set_connection_timeout(time_t(connect_ms / 1000), time_t((connect_ms % 1000) * 1000));
-		auto seconds = time_t(remaining / 1000);
-		auto micros = time_t((remaining % 1000) * 1000);
+		// The read, write and whole-request timeouts end kTimeoutMarginMs after the deadline, so the loop below
+		// always sees the deadline first and reports it as a timeout (the reaper then stops the worker). Set to the
+		// remaining time itself, rounded down to the millisecond, the request timeout could fire just before the
+		// deadline, and httplib reports that on plain http as a read failure: a retryable connection failure.
+		auto budget = remaining + kTimeoutMarginMs;
+		auto seconds = time_t(budget / 1000);
+		auto micros = time_t((budget % 1000) * 1000);
 		client.set_read_timeout(seconds, micros);
 		client.set_write_timeout(seconds, micros);
-		client.set_max_timeout(time_t(remaining));
+		client.set_max_timeout(time_t(budget));
 #ifdef SO_NOSIGPIPE
 		// Writing to a socket the peer or stop() closed must fail with EPIPE, never kill the node with SIGPIPE
 		// (OpenSSL writes with write(2), so MSG_NOSIGNAL does not apply). Linux: see the worker's mask.
