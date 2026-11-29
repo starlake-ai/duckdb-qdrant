@@ -218,7 +218,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
     <div class="feature">
       <span class="where">CREATE SECRET (TYPE qdrant, ...)</span>
       <h3>Strict by default</h3>
-      <p>Unknown config keys are refused, error messages name the path and the rule but never a value, keys live in DuckDB secrets, and TLS is verified on every https endpoint.</p>
+      <p>Unknown config keys are refused, error messages name the path and the rule but never a value, keys live in DuckDB secrets, and TLS is verified on every https endpoint. Endpoints are open until <a href="#env"><code>QOD_QDRANT_ALLOWED_ENDPOINTS</code></a> lists the ones allowed.</p>
     </div>
   </div>
 </section>
@@ -331,8 +331,24 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
         <tr><td>qod_search(relation, request := '&lt;json&gt;', k := ...)</td><td>The same with a raw Qdrant <code>points/query</code> body instead of <code>query</code>.</td></tr>
         <tr><td>qod_dense(vector_name, vector)</td><td>A dense branch: the query vector, checked against the declared dimensions.</td></tr>
         <tr><td>qod_bm25(vector_name, text)</td><td>A keyword branch: Qdrant tokenizes the text with the index's declared options.</td></tr>
-        <tr><td>qod_rrf([branches], prefetch_k := ...)</td><td>Reciprocal rank fusion of two or more branches, dense or keyword.</td></tr>
+        <tr><td>qod_rrf([branches], prefetch_k := ...)</td><td>Reciprocal rank fusion of 2 to <code>search_max_fusion_branches</code> branches (4 by default), dense or keyword.</td></tr>
         <tr><td>_qod_id, _qod_score</td><td>The point id (decimal or UUID text) and Qdrant's score. Scores of dense, keyword and hybrid searches are not comparable with each other.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section aria-labelledby="env">
+  <h2 id="env">Environment</h2>
+  <p class="intro">Read once, when DuckDB loads the extension.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Variable</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr class="hl"><td>QOD_QDRANT_ALLOWED_ENDPOINTS</td><td>The endpoints an <code>ATTACH</code> may name, comma separated, each matched exactly. Unset or blank, any valid http or https endpoint is accepted, and the extension says so on stderr at load. Malformed entries are ignored; if every entry is malformed, no endpoint is accepted. Set it wherever the people writing SQL should not choose which hosts DuckDB connects to.</td></tr>
+        <tr><td>QOD_QDRANT_CA_FILE</td><td>A PEM bundle added to the system CA store, for an https endpoint whose certificate a private CA issued.</td></tr>
+        <tr><td>QOD_QDRANT_PROXY</td><td><code>http://host:port</code>: every Qdrant request goes through this forward proxy. https endpoints are tunnelled with <code>CONNECT</code>, so TLS stays end to end. An invalid value refuses every request rather than going around the proxy.</td></tr>
+        <tr><td>QOD_QDRANT_PROXY_AUTH_FILE</td><td>A file holding the proxy's Basic credentials, one line <code>user:password</code>.</td></tr>
       </tbody>
     </table>
   </div>
@@ -349,7 +365,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
     <ul class="plain">
       <li>Sources are read-only; the extension never writes to Qdrant.</li>
       <li>Budgets cap k, request and response size, deadline, concurrency and prefetch depth, each a DuckDB setting.</li>
-      <li>Endpoints are <code>http</code> or <code>https</code>; plain <code>http</code> sends the API key unencrypted, so keep it on a network you trust. <code>QOD_QDRANT_PROXY</code> routes every Qdrant request through a forward proxy.</li>
+      <li>Endpoints are <code>http</code> or <code>https</code>; plain <code>http</code> sends the API key unencrypted, so keep it on a network you trust. Any endpoint is accepted until <a href="#env"><code>QOD_QDRANT_ALLOWED_ENDPOINTS</code></a> restricts them.</li>
     </ul>
   </div>
 </section>
@@ -370,7 +386,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
       <ul>
         <li>Loadable build from DuckDB's extension template</li>
         <li>Integration suite against Qdrant 1.20.2</li>
-        <li>Linux, macOS and Windows, built and tested in CI</li>
+        <li>Linux (x86_64, arm64), macOS (arm64) and Windows (x86_64, arm64), built and tested in CI</li>
       </ul>
     </div>
     <div class="lane">
