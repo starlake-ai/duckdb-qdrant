@@ -1,12 +1,11 @@
 // QOD_QDRANT_PROXY's parser (unset or blank is direct, http://host:port is a proxy, anything else is invalid, every
 // request then failing, so a typo never sends requests around the proxy) and QOD_QDRANT_PROXY_AUTH_FILE's.
 #include "check.hpp"
+#include "portable.hpp"
 #include "transport/transport.hpp"
 
 #include <cstdio>
-#include <cstdlib>
 #include <fstream>
-#include <unistd.h>
 
 using namespace qod_qdrant;
 using namespace qod_qdrant_test;
@@ -54,9 +53,7 @@ std::string FromEnv(const char *proxy, const char *auth_file) {
 }
 
 std::string TempFile(const std::string &content) {
-	char path[] = "/tmp/qod-proxy-auth-XXXXXX";
-	int fd = mkstemp(path);
-	close(fd);
+	auto path = MakeTempFile("qod-proxy-auth-");
 	std::ofstream(path, std::ios::binary) << content;
 	return path;
 }

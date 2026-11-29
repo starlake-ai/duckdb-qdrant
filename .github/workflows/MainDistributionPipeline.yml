@@ -2,6 +2,7 @@
 name: Main Extension Distribution Pipeline
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

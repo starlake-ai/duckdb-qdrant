@@ -7,9 +7,16 @@
 # every lease released. The CA and the server certificates are generated here, per run.
 # usage: https_transport_test.sh <tests dir> <build dir>
 set -euo pipefail
+trap 'echo "FAIL line $LINENO: $BASH_COMMAND" >&2' ERR
 tests="${1:?usage: https_transport_test.sh <tests dir> <build dir>}"
 build="${2:?usage: https_transport_test.sh <tests dir> <build dir>}"
 work="$(mktemp -d)"
+# Git's bash on Windows rewrites every argument that looks like a POSIX path for a native program, openssl's
+# /CN= subjects and the stub's /qdrant base path included: turn that off and hand them Windows paths ourselves.
+if command -v cygpath > /dev/null; then
+  work="$(cygpath -m "$work")"
+  export MSYS2_ARG_CONV_EXCL='*'
+fi
 stubs=()
 cleanup() {
   for pid in "${stubs[@]+"${stubs[@]}"}"; do

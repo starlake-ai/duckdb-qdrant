@@ -5,6 +5,7 @@
 
 #include "duckdb.hpp"
 #include "extension.hpp"
+#include "portable.hpp"
 
 #include <cstdlib>
 #include <memory>
