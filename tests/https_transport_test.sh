@@ -7,6 +7,9 @@
 # every lease released. The CA and the server certificates are generated here, per run.
 # usage: https_transport_test.sh <tests dir> <build dir>
 set -euo pipefail
+trap 'echo "FAIL line $LINENO: $BASH_COMMAND" >&2' ERR
+# Git's bash on Windows rewrites arguments that look like POSIX paths for native programs: not openssl's subjects.
+export MSYS2_ARG_CONV_EXCL='/CN='
 tests="${1:?usage: https_transport_test.sh <tests dir> <build dir>}"
 build="${2:?usage: https_transport_test.sh <tests dir> <build dir>}"
 work="$(mktemp -d)"
