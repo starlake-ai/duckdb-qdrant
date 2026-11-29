@@ -51,6 +51,10 @@ target_compile_definitions(qod_qdrant PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT CPPHTTP
 if(QOD_QDRANT_TESTING)
   target_compile_definitions(qod_qdrant PUBLIC QOD_QDRANT_TESTING)
 endif()
+if(MSVC)
+  # DuckDB's headers make translation units with more sections than MSVC's default object format holds.
+  target_compile_options(qod_qdrant PUBLIC /bigobj)
+endif()
 set(QOD_QDRANT_ASAN_FLAGS -fsanitize=address -fno-omit-frame-pointer)
 if(QOD_QDRANT_ASAN)
   target_compile_options(qod_qdrant PRIVATE ${QOD_QDRANT_ASAN_FLAGS})
@@ -80,9 +84,17 @@ foreach(source IN LISTS QOD_QDRANT_PROBES)
   get_filename_component(name "${source}" NAME_WE)
   qod_qdrant_executable(${name} "${source}")
 endforeach()
+# On Windows, pass -DBASH=<Git's bash.exe>: the first bash on PATH can be WSL's.
 find_program(BASH bash REQUIRED)
 file(GLOB QOD_QDRANT_SCRIPT_TESTS CONFIGURE_DEPENDS "${QOD_QDRANT_TEST_DIR}/*_test.sh")
 foreach(script IN LISTS QOD_QDRANT_SCRIPT_TESTS)
   get_filename_component(name "${script}" NAME_WE)
   add_test(NAME ${name} COMMAND ${BASH} "${script}" "${QOD_QDRANT_TEST_DIR}" "${CMAKE_BINARY_DIR}")
 endforeach()
+
+# Windows has no rpath: every test finds duckdb.dll (next to duckdb.lib) through PATH.
+if(WIN32)
+  get_property(QOD_QDRANT_TESTS DIRECTORY PROPERTY TESTS)
+  set_property(TEST ${QOD_QDRANT_TESTS} APPEND PROPERTY ENVIRONMENT_MODIFICATION
+    "PATH=path_list_prepend:${QOD_DUCKDB_LIB_DIR}")
+endif()

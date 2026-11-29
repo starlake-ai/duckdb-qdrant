@@ -1,9 +1,10 @@
-# The C++ unit tests (tests/, ctest) on every push and pull request: the extension's sources and the
+# The C++ unit tests (tests/, ctest) on pull requests and pushes to main: the extension's sources and the
 # host/standalone stand-ins, built against an official DuckDB release (its shared library and the release
-# tag's full headers, which the planner hooks need), on Linux x86_64 and macOS arm64.
+# tag's full headers, which the planner hooks need), on Linux x86_64, macOS arm64 and Windows x86_64 (MSVC).
 name: Unit tests
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -16,6 +17,10 @@ concurrency:
 
 env:
   DUCKDB_VERSION: '2.0.1'
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   ctest:
@@ -32,6 +37,9 @@ jobs:
           - runner: macos-15
             platform: osx-aarch64
             duckdb_platform: osx-universal
+          - runner: windows-2025
+            platform: windows-x86_64
+            duckdb_platform: windows-amd64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,6 +56,30 @@ jobs:
           brew list --versions openssl@3 > /dev/null || brew install openssl@3
           brew list --versions ninja > /dev/null || brew install ninja
           echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+      # OpenSSL 3's Win64 build: its DLLs go on PATH for the tests. MSVC is the compiler (the runner also
+      # has a MinGW gcc on PATH), Git's bash runs the script tests (not WSL's), python3 is the runner's Python.
+      - name: Build tools and OpenSSL 3 (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          set -euo pipefail
+          choco install -y --no-progress openssl ninja
+          root=
+          for dir in 'C:/Program Files/OpenSSL' 'C:/Program Files/OpenSSL-Win64'; do
+            [[ -f "$dir/include/openssl/ssl.h" ]] && { root="$dir"; break; }
+          done
+          [[ -n "$root" ]] || { echo "::error::OpenSSL 3 headers not found"; exit 1; }
+          echo "OPENSSL_ROOT_DIR=$root" >> "$GITHUB_ENV"
+          cygpath -w "$root/bin" >> "$GITHUB_PATH"
+          echo "CXX=cl" >> "$GITHUB_ENV"
+          echo "BASH_EXE=$(cygpath -m "$(command -v bash)")" >> "$GITHUB_ENV"
+          command -v python3 > /dev/null || {
+            mkdir -p "$RUNNER_TEMP/bin"
+            cp "$(command -v python)" "$RUNNER_TEMP/bin/python3.exe"
+            cygpath -w "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          }
+      - name: MSVC (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
       # Each archive is checked against its pinned sha256 and the tag against its pinned commit.
       - name: Stage DuckDB
         env:
@@ -61,6 +93,7 @@ jobs:
             case "$1" in
               2.0.1/duckdb-shared-libs-linux-amd64.tar.gz) echo e25502612fed533a243b61f23a2a574daad030e7e88906222a5f0ab30d06769e ;;
               2.0.1/duckdb-shared-libs-osx-universal.tar.gz) echo 9a4be5a2a31ad5bb8c92bf37f18d59b9c10a79b392d7848cabd6eb2e05837449 ;;
+              2.0.1/duckdb-shared-libs-windows-amd64.tar.gz) echo d51f23831423b82418ee1d5bae324484f9fbe4a2c2424fa5b6be3392453c62ce ;;
               2.0.1/source) echo 8d78114e90a53823803660bf821f6073ac87da8c ;;
               *) echo "::error::no pinned sha256 for DuckDB $1" >&2; return 1 ;;
             esac
@@ -68,19 +101,23 @@ jobs:
           asset="duckdb-shared-libs-$DUCKDB_PLATFORM.tar.gz"
           curl --proto '=https' -fsSL -o "$tmp/libs.tar.gz" \
             "https://github.com/duckdb/duckdb/releases/download/v$DUCKDB_VERSION/$asset"
-          echo "$(pin "$DUCKDB_VERSION/$asset")  $tmp/libs.tar.gz" | shasum -a 256 -c -
+          sha256() { if command -v sha256sum > /dev/null; then sha256sum -c -; else shasum -a 256 -c -; fi; }
+          echo "$(pin "$DUCKDB_VERSION/$asset")  $tmp/libs.tar.gz" | sha256
           mkdir -p "$tmp/libs" && tar -xzf "$tmp/libs.tar.gz" -C "$tmp/libs"
-          cp "$tmp"/libs/libduckdb.* "$home/lib/"
+          cp "$tmp"/libs/*duckdb.{so,dylib,dll,lib} "$home/lib/" 2> /dev/null || true
+          ls "$home/lib" | grep -q duckdb || { echo "::error::no DuckDB library in $asset"; exit 1; }
           git clone -q --depth 1 --branch "v$DUCKDB_VERSION" https://github.com/duckdb/duckdb "$tmp/duckdb-src"
           head="$(git -C "$tmp/duckdb-src" rev-parse HEAD)"
           [[ "$head" == "$(pin "$DUCKDB_VERSION/source")" ]] ||
             { echo "::error::DuckDB tag v$DUCKDB_VERSION is $head, not the pinned commit"; exit 1; }
           cp -r "$tmp/duckdb-src/src/include/." "$home/include/"
+          [[ "$RUNNER_OS" == Windows ]] && home="$(cygpath -m "$home")"
           echo "DUCKDB_HOME=$home" >> "$GITHUB_ENV"
       - name: Build
         run: |
           set -euo pipefail
-          cmake -S . -B build/unit -G Ninja -DDUCKDB_HOME="$DUCKDB_HOME" ${OPENSSL_ROOT_DIR:+-DOPENSSL_ROOT_DIR="$OPENSSL_ROOT_DIR"}
+          cmake -S . -B build/unit -G Ninja -DDUCKDB_HOME="$DUCKDB_HOME" ${OPENSSL_ROOT_DIR:+-DOPENSSL_ROOT_DIR="$OPENSSL_ROOT_DIR"} \
+            ${BASH_EXE:+-DBASH="$BASH_EXE"}
           cmake --build build/unit
       - name: ctest
         run: ctest --test-dir build/unit --output-on-failure --no-tests=error --timeout 600

@@ -8,7 +8,17 @@
 #include <fstream>
 #include <iterator>
 #include <mutex>
-#ifndef _WIN32
+#ifdef _WIN32
+#if defined(QOD_QDRANT_TESTING)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+#else
 #include <unistd.h>
 #endif
 
@@ -135,9 +145,17 @@ void AppendRequestLog(const std::string &line) {
 		return;
 	}
 #ifdef _WIN32
-	// The request log is a test hook of the POSIX test builds only.
-	(void)line;
-	return;
+	// Opened per line with append-only access, which makes each WriteFile one atomic append: lines from
+	// concurrent requests never interleave.
+	auto handle = ::CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+	                            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (handle == INVALID_HANDLE_VALUE) {
+		return;
+	}
+	auto text = line + "\n";
+	DWORD written = 0;
+	::WriteFile(handle, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
+	::CloseHandle(handle);
 #else
 	// Opened per line in append mode and written with one write(2), so lines from concurrent requests and
 	// from several nodes sharing the path never interleave.

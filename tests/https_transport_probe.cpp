@@ -10,6 +10,7 @@
 // mode abandons a request holding a limiter slot and returns from main at once: the process must exit
 // normally, after the worker ended ("exit in_flight=0", printed by a handler that runs after the
 // transport's own exit handler).
+#include "portable.hpp"
 #include "transport/remote.hpp"
 #include "transport/transport.hpp"
 

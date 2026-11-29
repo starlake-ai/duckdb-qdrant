@@ -4,15 +4,13 @@
 #include "check.hpp"
 #include "duckdb.hpp"
 #include "fake_transport.hpp"
+#include "portable.hpp"
 #include "settings.hpp"
 #include "transport/remote.hpp"
 
 #include <algorithm>
 #include <cstdio>
-#include <cstdlib>
-#include <fcntl.h>
 #include <thread>
-#include <unistd.h>
 
 using namespace qod_qdrant;
 using namespace qod_qdrant_test;
@@ -21,8 +19,8 @@ namespace {
 //! What `f` writes to stderr (fd 2) while it runs.
 template <class F>
 std::string StderrOf(F f) {
-	char path[] = "/tmp/qod_qdrant_remote_stderr_XXXXXX";
-	int fd = mkstemp(path);
+	auto path = MakeTempFile("qod_qdrant_remote_stderr_");
+	int fd = open(path.c_str(), O_WRONLY | O_TRUNC | O_BINARY);
 	int saved = dup(2);
 	dup2(fd, 2);
 	f();
@@ -30,7 +28,7 @@ std::string StderrOf(F f) {
 	close(saved);
 	close(fd);
 	auto text = ReadFile(path);
-	std::remove(path);
+	std::remove(path.c_str());
 	return text;
 }
 } // namespace
@@ -40,10 +38,8 @@ int main() {
 	duckdb::Connection con(db);
 	auto &context = *con.context;
 	InstallFakeTransport();
-	char log_path[] = "/tmp/qod_qdrant_remote_test_XXXXXX";
-	int fd = mkstemp(log_path);
-	close(fd);
-	setenv("QOD_QDRANT_TEST_REQUEST_LOG", log_path, 1);
+	auto log_path = MakeTempFile("qod_qdrant_remote_test_");
+	setenv("QOD_QDRANT_TEST_REQUEST_LOG", log_path.c_str(), 1);
 
 	RemoteTarget target {"fs-1", "https://qdrant.internal:6333", "key-abc", EndpointAllowlist {false, {"https://qdrant.internal:6333"}}};
 	SearchLimits limits;
@@ -176,6 +172,6 @@ int main() {
 	ExpectTrue("and at once", Clock::now() - start < std::chrono::milliseconds(1000));
 	limiter.Release();
 	Expect("nothing in flight", std::to_string(limiter.InFlight()), "0");
-	std::remove(log_path);
+	std::remove(log_path.c_str());
 	return Finish();
 }
