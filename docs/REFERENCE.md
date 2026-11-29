@@ -42,4 +42,10 @@ Declare exactly the options your loader used to index the collection. Qdrant che
 
 ## Tests
 
-`make test_release` runs the sqllogictests in `test/sql`, and `test/integration` when a Qdrant is up: `scripts/qdrant-it.sh up` starts Qdrant 1.20.2 with a throwaway TLS CA and api-key and seeds it, then `source .cache/qdrant-it/env && make test_release`; `scripts/qdrant-it.sh down` stops it. Inside qod-search, `scripts/build-node.sh` builds the QoD variant and its C++ unit tests (`tests/`).
+`make test_release` runs the sqllogictests in `test/sql`, and `test/integration` when a Qdrant is up: `scripts/qdrant-it.sh up` starts Qdrant 1.20.2 with a throwaway TLS CA and api-key and seeds it, then `source .cache/qdrant-it/env && make test_release`; `scripts/qdrant-it.sh down` stops it. The C++ unit tests (`tests/`) build the extension's sources against a DuckDB release, with no DuckDB source build: `DUCKDB_HOME` holds the release's shared library under `lib/` and the release tag's full `src/include` tree under `include/`.
+
+```sh
+cmake -S . -B build/unit -G Ninja -DDUCKDB_HOME=<duckdb>
+cmake --build build/unit
+ctest --test-dir build/unit
+```

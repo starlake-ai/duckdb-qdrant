@@ -1,5 +1,5 @@
 # The standalone loadable extension, built by DuckDB's extension build (extension-ci-tools, the extension
-# template's layout): src/ against the stand-ins of QoD core's hooks in host/standalone, which come first on the
+# template's layout): src/ against the stand-ins of the host interface in host/standalone, which come first on the
 # include path. Included from the root CMakeLists.txt when build_loadable_extension exists.
 set(TARGET_NAME qod_qdrant)
 find_package(OpenSSL REQUIRED)
