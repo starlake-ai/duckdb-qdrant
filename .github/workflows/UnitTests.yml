@@ -1,0 +1,86 @@
+# The C++ unit tests (tests/, ctest) on every push and pull request: the extension's sources and the
+# host/standalone stand-ins, built against an official DuckDB release (its shared library and the release
+# tag's full headers, which the planner hooks need), on Linux x86_64 and macOS arm64.
+name: Unit tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DUCKDB_VERSION: '2.0.1'
+
+jobs:
+  ctest:
+    name: ctest ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux-x86_64
+            duckdb_platform: linux-amd64
+          - runner: macos-15
+            platform: osx-aarch64
+            duckdb_platform: osx-universal
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build tools and OpenSSL 3 (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build build-essential libssl-dev
+      - name: Build tools and OpenSSL 3 (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          brew list --versions openssl@3 > /dev/null || brew install openssl@3
+          brew list --versions ninja > /dev/null || brew install ninja
+          echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+      # Each archive is checked against its pinned sha256 and the tag against its pinned commit.
+      - name: Stage DuckDB
+        env:
+          DUCKDB_PLATFORM: ${{ matrix.duckdb_platform }}
+        run: |
+          set -euo pipefail
+          home="$RUNNER_TEMP/duckdb-home"
+          mkdir -p "$home/include" "$home/lib"
+          tmp="$(mktemp -d)"
+          pin() {
+            case "$1" in
+              2.0.1/duckdb-shared-libs-linux-amd64.tar.gz) echo e25502612fed533a243b61f23a2a574daad030e7e88906222a5f0ab30d06769e ;;
+              2.0.1/duckdb-shared-libs-osx-universal.tar.gz) echo 9a4be5a2a31ad5bb8c92bf37f18d59b9c10a79b392d7848cabd6eb2e05837449 ;;
+              2.0.1/source) echo 8d78114e90a53823803660bf821f6073ac87da8c ;;
+              *) echo "::error::no pinned sha256 for DuckDB $1" >&2; return 1 ;;
+            esac
+          }
+          asset="duckdb-shared-libs-$DUCKDB_PLATFORM.tar.gz"
+          curl --proto '=https' -fsSL -o "$tmp/libs.tar.gz" \
+            "https://github.com/duckdb/duckdb/releases/download/v$DUCKDB_VERSION/$asset"
+          echo "$(pin "$DUCKDB_VERSION/$asset")  $tmp/libs.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$tmp/libs" && tar -xzf "$tmp/libs.tar.gz" -C "$tmp/libs"
+          cp "$tmp"/libs/libduckdb.* "$home/lib/"
+          git clone -q --depth 1 --branch "v$DUCKDB_VERSION" https://github.com/duckdb/duckdb "$tmp/duckdb-src"
+          head="$(git -C "$tmp/duckdb-src" rev-parse HEAD)"
+          [[ "$head" == "$(pin "$DUCKDB_VERSION/source")" ]] ||
+            { echo "::error::DuckDB tag v$DUCKDB_VERSION is $head, not the pinned commit"; exit 1; }
+          cp -r "$tmp/duckdb-src/src/include/." "$home/include/"
+          echo "DUCKDB_HOME=$home" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          set -euo pipefail
+          cmake -S . -B build/unit -G Ninja -DDUCKDB_HOME="$DUCKDB_HOME" ${OPENSSL_ROOT_DIR:+-DOPENSSL_ROOT_DIR="$OPENSSL_ROOT_DIR"}
+          cmake --build build/unit
+      - name: ctest
+        run: ctest --test-dir build/unit --output-on-failure --no-tests=error --timeout 600
