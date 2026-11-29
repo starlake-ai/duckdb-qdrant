@@ -126,4 +126,12 @@ jobs:
             ${BASH_EXE:+-DBASH="$BASH_EXE"}
           cmake --build build/unit
       - name: ctest
-        run: ctest --test-dir build/unit --output-on-failure --no-tests=error --timeout 600
+        timeout-minutes: ${{ runner.os == 'Windows' && 4 || 30 }}
+        run: ctest --test-dir build/unit --output-on-failure --no-tests=error --timeout ${{ runner.os == 'Windows' && 120 || 600 }}
+      # TEMPORARY: trace the transport script test on Windows when the job fails.
+      - name: Trace https_transport_test (Windows, temporary)
+        if: failure() && runner.os == 'Windows'
+        run: |
+          command -v python3 python openssl
+          timeout 120 bash -x tests/https_transport_test.sh "$PWD/tests" "$PWD/build/unit" 2>&1 | tail -150 || true
+          ps -W | grep -i python || true
