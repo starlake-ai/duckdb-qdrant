@@ -12,11 +12,20 @@
 
 namespace qod_qdrant {
 
-//! The deployment allowlist: comma separated exact origins (contract section 1).
+//! The deployment allowlist: comma separated exact endpoints; unset or blank is open (open-allowlist design 3).
 constexpr const char *kAllowlistEnv = "QOD_QDRANT_ALLOWED_ENDPOINTS";
-//! The allowlist entry that accepts every https origin: what the standalone host uses when kAllowlistEnv is
-//! unset. ParseAllowlist never yields it (it is not an origin), so a deployment cannot set it by accident.
-constexpr const char *kAnyHttpsOrigin = "*";
+constexpr size_t kMaxEndpointChars = 2048;
+extern const char *const kEndpointSyntaxRule;
+extern const char *const kOpenAllowlistWarning;
+
+//! The deployment allowlist (open-allowlist design, section 3): open when the variable is unset or blank,
+//! otherwise exactly `endpoints` (none at all when every entry was malformed). Default: closed, empty.
+struct EndpointAllowlist {
+	bool open = false;
+	std::set<std::string> endpoints;
+	//! Whether `endpoint` may be used: a valid endpoint, and the allowlist is open or holds it.
+	bool Accepts(const std::string &endpoint) const;
+};
 constexpr size_t kMaxConfigBytes = 262144;
 constexpr size_t kMaxCollections = 64;
 constexpr size_t kMaxFields = 256;
@@ -99,12 +108,12 @@ struct ConfigResult {
 	std::vector<std::string> errors;
 };
 
-//! Why `endpoint` is not an `https://host[:port]` origin (Plan 2's QdrantEndpoint.syntaxError), or none.
+//! Why `endpoint` is not an http(s)://host[:port][/path] endpoint (Plan 2's QdrantEndpoint.syntaxError), or none.
 std::optional<std::string> EndpointSyntaxError(const std::string &endpoint);
-//! The origins of an allowlist value and how many entries were dropped as not being origins. Null or
-//! blank is the empty allowlist, which accepts no endpoint.
-std::pair<std::set<std::string>, size_t> ParseAllowlist(const char *raw);
+//! The allowlist of a QOD_QDRANT_ALLOWED_ENDPOINTS value and how many entries were dropped as not being
+//! endpoints. Null or blank is open; a value whose every entry is malformed accepts nothing.
+std::pair<EndpointAllowlist, size_t> ParseAllowlist(const char *raw);
 //! Plan 2's QdrantConfig.parse: the config `raw` declares, or every rule it breaks.
-ConfigResult ParseConfig(const std::string &raw, const std::set<std::string> &allowlist);
+ConfigResult ParseConfig(const std::string &raw, const EndpointAllowlist &allowlist);
 
 } // namespace qod_qdrant

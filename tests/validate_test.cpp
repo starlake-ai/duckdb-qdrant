@@ -66,7 +66,7 @@ std::string Spelled(const std::string &fields) {
 
 int main(int argc, char **argv) {
 	std::string fixtures = std::string(argc > 1 ? argv[1] : "tests") + "/fixtures/";
-	spec = qod_qdrant::ParseConfig(ReadFile(fixtures + "sample2.json"), {"https://qdrant.internal:6333"})
+	spec = qod_qdrant::ParseConfig(ReadFile(fixtures + "sample2.json"), qod_qdrant::EndpointAllowlist {false, {"https://qdrant.internal:6333"}})
 	           .config->collections.at(0);
 	duckdb::DuckDB db(nullptr);
 	db.LoadStaticExtension<qod_qdrant::QdrantExtension>();

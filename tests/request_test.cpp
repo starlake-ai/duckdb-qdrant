@@ -68,7 +68,7 @@ int main(int argc, char **argv) {
 	                  "{ \"name\": \"title\", \"path\": \"meta.title\", \"type\": \"DOUBLE\", \"required\": false }, "
 	                  "{ \"name\": \"published\", \"path\": \"meta.published\", \"type\": \"BOOLEAN\", \"required\": false }");
 	// tenant_id 0, document_id 1, title 2 (DOUBLE, meta.title), published 3, status 4, owner_id 5, body 6
-	spec = ParseConfig(rich, {"https://qdrant.internal:6333"}).config->collections.at(0);
+	spec = ParseConfig(rich, EndpointAllowlist {false, {"https://qdrant.internal:6333"}}).config->collections.at(0);
 
 	// A row policy on the ordinary field tenant_id (`tenant_id = 'acme'`): what separates tenants now.
 	auto tenant_policy = FilterExpr::Match(0, Text("acme"));

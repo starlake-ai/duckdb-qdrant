@@ -1,5 +1,6 @@
 #pragma once
 
+#include "catalog/config.hpp"
 #include "duckdb.hpp"
 #include "settings.hpp"
 #include "transport/transport.hpp"
@@ -13,12 +14,12 @@
 namespace qod_qdrant {
 
 //! Where a remote read goes: the attached source's id (privileged log key), endpoint and key, and the
-//! deployment allowlist snapshot the endpoint is rechecked against before every request.
+//! deployment allowlist snapshot (open, or exact endpoints) the endpoint is rechecked against before every request.
 struct RemoteTarget {
 	std::string source_id;
 	std::string endpoint;
 	std::string api_key;
-	std::set<std::string> allowlist;
+	EndpointAllowlist allowlist;
 };
 
 //! The node-wide cap on concurrent remote requests (search_max_concurrent_requests).

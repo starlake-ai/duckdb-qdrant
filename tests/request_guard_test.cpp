@@ -64,7 +64,7 @@ std::string At(const JsonNode &v, const std::vector<std::string> &path) {
 int main(int argc, char **argv) {
 	std::string fixtures = std::string(argc > 1 ? argv[1] : "tests") + "/fixtures/";
 	auto config = Patch(ReadFile(fixtures + "sample2.json"), "\"dimensions\": 768", "\"dimensions\": 2");
-	spec = ParseConfig(config, {"https://qdrant.internal:6333"}).config->collections.at(0);
+	spec = ParseConfig(config, EndpointAllowlist {false, {"https://qdrant.internal:6333"}}).config->collections.at(0);
 	auto kFJson = WriteJson(FilterJson(kF, spec));
 	auto kCJson = WriteJson(FilterJson(kC, spec));
 

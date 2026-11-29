@@ -1,9 +1,11 @@
-// Drives MakeHttpsTransport against https_stub.py and silent_stub.py.
-// usage: https_transport_probe <port> <ca-file> <mismatch-port> <ip-port> <silent-port>
+// Drives MakeHttpTransport against https_stub.py (TLS, and plain HTTP under a base path) and silent_stub.py.
+// usage: https_transport_probe <port> <ca-file> <mismatch-port> <ip-port> <silent-port> <plain-port> <proxy-port>
+//                               <auth-proxy-port> <auth-file>
 //        https_transport_probe exit <silent-port> <ca-file>
 // <port> serves a certificate for localhost, <mismatch-port> one for another DNS name, <ip-port> one for
 // the IP address 127.0.0.1, all issued by the CA in <ca-file>; <silent-port> accepts TCP and never answers
-// the ClientHello. Prints one line per case: "<case> failure=<name> status=<http status>", the case name
+// the ClientHello; <plain-port> serves plain HTTP under the base path /qdrant only; <proxy-port> is proxy_stub.py
+// refusing <ip-port>, <auth-proxy-port> one that answers 407 without the credentials proxy-user / p@ss:w/rd, which <auth-file> holds. Prints one line per case: "<case> failure=<name> status=<http status>", the case name
 // suffixed "_late" when a case that must return promptly did not, then the leases still held. The exit
 // mode abandons a request holding a limiter slot and returns from main at once: the process must exit
 // normally, after the worker ended ("exit in_flight=0", printed by a handler that runs after the
@@ -45,10 +47,21 @@ struct Spec {
 	int cancel_after_ms = -1;
 	//! The case must return within this, when not negative.
 	int within_ms = -1;
+	ProxySetting proxy = ProxySetting();
 };
 
+ProxySetting Through(const std::string &port, const std::string &user = "", const std::string &password = "") {
+	ProxySetting proxy;
+	proxy.kind = ProxySetting::Kind::Through;
+	proxy.host = "localhost";
+	proxy.port = std::stoi(port);
+	proxy.user = user;
+	proxy.password = password;
+	return proxy;
+}
+
 void Case(const std::string &name, const Spec &spec) {
-	auto transport = MakeHttpsTransport(spec.endpoint, spec.key, spec.ca);
+	auto transport = MakeHttpTransport(spec.endpoint, spec.key, spec.ca, spec.proxy);
 	auto start = Clock::now();
 	auto cancel_after = std::chrono::milliseconds(spec.cancel_after_ms);
 	std::function<bool()> cancelled = [start, cancel_after] {
@@ -70,6 +83,23 @@ void EnvCase(const std::string &endpoint, const std::string &ca) {
 	Print("envca", transport->Post("/collections/c/points/scroll", "{\"limit\":1}", options));
 }
 
+//! MakeTransport reads the proxy from QOD_QDRANT_PROXY.
+//! With `auth_file` not empty, QOD_QDRANT_PROXY_AUTH_FILE names it.
+void EnvProxyCase(const std::string &name, const std::string &endpoint, const std::string &ca, const std::string &proxy,
+                  const std::string &auth_file = "") {
+	setenv("QOD_QDRANT_CA_FILE", ca.c_str(), 1);
+	setenv(kProxyEnv, proxy.c_str(), 1);
+	if (!auth_file.empty()) {
+		setenv(kProxyAuthFileEnv, auth_file.c_str(), 1);
+	}
+	auto transport = MakeTransport(endpoint, "test-key");
+	unsetenv(kProxyAuthFileEnv);
+	unsetenv(kProxyEnv);
+	unsetenv("QOD_QDRANT_CA_FILE");
+	CallOptions options {Clock::now() + std::chrono::milliseconds(5000), 1 << 20, [] { return false; }};
+	Print(name, transport->Post("/collections/c/points/scroll", "{\"limit\":1}", options));
+}
+
 void PrintInFlightAtExit() {
 	std::printf("exit in_flight=%lld\n", static_cast<long long>(RequestLimiter::Instance().InFlight()));
 	std::fflush(stdout);
@@ -82,7 +112,7 @@ int ExitMode(const std::string &silent_port, const std::string &ca) {
 	std::atexit(PrintInFlightAtExit);
 	auto &limiter = RequestLimiter::Instance();
 	limiter.Acquire(1, Clock::now() + std::chrono::seconds(1), nullptr);
-	auto transport = MakeHttpsTransport("https://localhost:" + silent_port, "test-key", ca);
+	auto transport = MakeHttpTransport("https://localhost:" + silent_port, "test-key", ca);
 	auto start = Clock::now();
 	CallOptions options {start + std::chrono::milliseconds(3000), 1 << 20,
 	                     [start] { return Clock::now() - start >= std::chrono::milliseconds(100); },
@@ -98,8 +128,9 @@ int main(int argc, char **argv) {
 	if (argc == 4 && std::string(argv[1]) == "exit") {
 		return ExitMode(argv[2], argv[3]);
 	}
-	if (argc != 6) {
-		std::cerr << "usage: https_transport_probe <port> <ca-file> <mismatch-port> <ip-port> <silent-port>"
+	if (argc != 10) {
+		std::cerr << "usage: https_transport_probe <port> <ca-file> <mismatch-port> <ip-port> <silent-port> <plain-port> "
+		             "<proxy-port> <auth-proxy-port> <auth-file>"
 		          << std::endl;
 		return 2;
 	}
@@ -121,7 +152,44 @@ int main(int argc, char **argv) {
 	Case("cancelled", {local, "test-key", ca, "slow", 5000, 1 << 20, 200, 200 + slack});
 	Case("handshake_cancelled", {silent, "test-key", ca, "c", 5000, 1 << 20, 200, 200 + slack});
 	Case("handshake_deadline", {silent, "test-key", ca, "c", 300, 1 << 20, -1, 300 + slack});
+	std::string plain = "http://localhost:" + std::string(argv[6]);
+	Case("plain_ok", {plain + "/qdrant", "test-key", ""});
+	Case("plain_badkey", {plain + "/qdrant", "wrong", ""});
+	Case("plain_nobase", {plain, "test-key", ""});
+	Case("plain_redirect", {plain + "/qdrant", "test-key", "", "redirect"});
+	Case("plain_big", {plain + "/qdrant", "test-key", "", "big", 5000, 1024});
+	Case("plain_slow", {plain + "/qdrant", "test-key", "", "slow", 300, 1 << 20, -1, 300 + slack});
+	Case("tls_to_plain", {"https://localhost:" + std::string(argv[6]) + "/qdrant", "test-key", ca});
+	Case("https_base", {local + "/qdrant", "test-key", ca});
 	EnvCase(local, ca);
+	// Through the proxy: TLS is still verified against the endpoint, end to end.
+	auto proxy = Through(argv[7]);
+	auto auth_proxy = Through(argv[8]);
+	ProxySetting invalid;
+	invalid.kind = ProxySetting::Kind::Invalid;
+	Case("proxy_ok", {local, "test-key", ca, "c", 5000, 1 << 20, -1, -1, proxy});
+	Case("proxy_badkey", {local, "wrong", ca, "c", 5000, 1 << 20, -1, -1, proxy});
+	Case("proxy_plain_ok", {plain + "/qdrant", "test-key", "", "c", 5000, 1 << 20, -1, -1, proxy});
+	Case("proxy_untrusted", {local, "test-key", "", "c", 5000, 1 << 20, -1, -1, proxy});
+	Case("proxy_wrongname", {"https://localhost:" + std::string(argv[3]), "test-key", ca, "c", 5000, 1 << 20, -1, -1, proxy});
+	Case("proxy_redirect", {local, "test-key", ca, "redirect", 5000, 1 << 20, -1, -1, proxy});
+	Case("proxy_slow", {local, "test-key", ca, "slow", 300, 1 << 20, -1, 300 + slack, proxy});
+	Case("proxy_refused", {"https://127.0.0.1:" + std::string(argv[4]), "test-key", ca, "c", 5000, 1 << 20, -1, -1, proxy});
+	Case("proxy_auth", {local, "test-key", ca, "c", 5000, 1 << 20, -1, -1, auth_proxy});
+	Case("proxy_plain_auth", {plain + "/qdrant", "test-key", "", "c", 5000, 1 << 20, -1, -1, auth_proxy});
+	// With credentials: only the proxy sees them (the stub logs any that reach the endpoint).
+	auto with_creds = Through(argv[8], "proxy-user", "p@ss:w/rd");
+	auto wrong_creds = Through(argv[8], "proxy-user", "wrong");
+	Case("proxy_creds_ok", {local, "test-key", ca, "c", 5000, 1 << 20, -1, -1, with_creds});
+	Case("proxy_plain_creds_ok", {plain + "/qdrant", "test-key", "", "c", 5000, 1 << 20, -1, -1, with_creds});
+	Case("proxy_creds_wrong", {local, "test-key", ca, "c", 5000, 1 << 20, -1, -1, wrong_creds});
+	Case("proxy_plain_creds_wrong", {plain + "/qdrant", "test-key", "", "c", 5000, 1 << 20, -1, -1, wrong_creds});
+	Case("proxy_down", {local, "test-key", ca, "c", 5000, 1 << 20, -1, -1, Through("1")});
+	Case("proxy_invalid", {local, "test-key", ca, "c", 5000, 1 << 20, -1, -1, invalid});
+	EnvProxyCase("envproxy", local, ca, "http://localhost:" + std::string(argv[7]));
+	EnvProxyCase("envproxy_creds", local, ca, "http://localhost:" + std::string(argv[8]), argv[9]);
+	EnvProxyCase("envproxy_creds_in_url", local, ca, "http://proxy-user:pass@localhost:" + std::string(argv[8]));
+	EnvProxyCase("envproxy_invalid", local, ca, "localhost:" + std::string(argv[7]));
 	// Requests abandoned at the deadline or on cancellation finish on their own, within their timeouts, and
 	// only then release their lease.
 	for (int i = 0; i < 200 && outstanding > 0; ++i) {

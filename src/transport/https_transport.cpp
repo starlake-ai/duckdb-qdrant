@@ -1,9 +1,12 @@
-// cpp-httplib v0.64.0 over OpenSSL. One client per request, no keep-alive, no redirects, certificate and
-// hostname verification always on. The request runs on a worker thread, so the caller returns at the
-// deadline or on cancellation, in every phase, while the socket is closed (SSLClient::stop) and what
+// cpp-httplib v0.64.0, over OpenSSL for https and plain for http. One client per request, no keep-alive, no
+// redirects; for https certificate and hostname verification always on, through QOD_QDRANT_PROXY's CONNECT
+// tunnel too. The request runs on a worker thread, so the caller returns at the
+// deadline or on cancellation, in every phase, while the socket is closed (ClientImpl::stop, both schemes) and what
 // arrives is discarded.
 #include "httplib.h"
 #include "transport/transport.hpp"
+
+#include <openssl/ssl.h>
 
 #include <atomic>
 #include <condition_variable>
@@ -63,7 +66,7 @@ LiveExchanges &Live() {
 	return *live;
 }
 
-//! At exit (registered after the first SSLClient, so before OpenSSL's own cleanup handler runs): waits,
+//! At exit (registered after an explicit OPENSSL_init_ssl, so it runs before OpenSSL's own cleanup handler): waits,
 //! at most 2 s, for abandoned workers to end, so none wakes up after static destructors or
 //! OPENSSL_cleanup ran.
 void WaitForExchanges() {
@@ -96,7 +99,7 @@ struct Exchange {
 	//! Declared first so it is released last, after the client: the caller's lease (its limiter slot)
 	//! stays held until the socket work has really ended.
 	std::shared_ptr<void> lease;
-	std::unique_ptr<httplib::SSLClient> client;
+	std::unique_ptr<httplib::ClientImpl> client;
 	std::string path;
 	std::string body;
 	httplib::Headers headers;
@@ -136,10 +139,11 @@ void Run(Exchange &ex) {
 			ex.received.append(data, length);
 			return true;
 		});
+		// A proxy that asks for credentials answers with a response and ProxyConnection: the error wins.
+		ex.error = res.error();
 		if (res) {
 			ex.status = res->status;
 		} else {
-			ex.error = res.error();
 			ex.ssl_error = res.ssl_error();
 		}
 	} catch (std::exception &e) {
@@ -172,10 +176,12 @@ bool IsConnectionError(httplib::Error error) {
 	       error == httplib::Error::ConnectionClosed;
 }
 
-class HttpsTransport : public Transport {
+class HttpTransport : public Transport {
 public:
-	HttpsTransport(std::string host, int port, std::string api_key, std::string ca_file)
-	    : host_(std::move(host)), port_(port), api_key_(std::move(api_key)), ca_file_(std::move(ca_file)) {
+	HttpTransport(bool tls, std::string host, int port, std::string base_path, std::string api_key, std::string ca_file,
+	              ProxySetting proxy)
+	    : tls_(tls), host_(std::move(host)), port_(port), base_path_(std::move(base_path)), api_key_(std::move(api_key)),
+	      ca_file_(std::move(ca_file)), proxy_(std::move(proxy)) {
 	}
 
 	TransportResult Post(const std::string &path, const std::string &body, const CallOptions &options) override {
@@ -186,35 +192,60 @@ public:
 			result.detail = "deadline passed before the request";
 			return result;
 		}
+		if (proxy_.kind == ProxySetting::Kind::Invalid) {
+			result.failure = Failure::Proxy;
+			result.detail = proxy_.reason + ": no request is sent";
+			return result;
+		}
 		auto ex = std::make_shared<Exchange>();
 		ex->lease = options.lease;
-		ex->client.reset(new httplib::SSLClient(host_, port_));
 		static std::once_flag at_exit;
-		std::call_once(at_exit, [] { std::atexit(WaitForExchanges); });
-		auto &client = *ex->client;
-		client.enable_server_certificate_verification(true);
-		client.enable_server_hostname_verification(true);
-		// Never OpenSSL's compiled-in default directory (it differs between the manylinux build container
-		// and the runtime image): the first known system bundle, plus QOD_QDRANT_CA_FILE, both read with the
-		// C++ library, so DuckDB's file system (enable_external_access) is never involved. Loaded separately,
-		// so a bad block in one source cannot drop the certificates of the other.
-		client.enable_system_ca(false);
-		auto extra = ca_file_.empty() ? std::string() : ReadPem(ca_file_);
-		bool trusted = false;
-		for (auto *pem : std::initializer_list<const std::string *> {&SystemBundle(), &extra}) {
-			if (pem->find(kPemBegin) != std::string::npos) {
-				client.load_ca_cert_store(pem->data(), pem->size());
-				trusted = true;
+		std::call_once(at_exit, [] {
+			// OpenSSL registers OPENSSL_cleanup with atexit on its first init; initialise it first so ours
+			// is registered later and therefore runs earlier, for http and https alike.
+			OPENSSL_init_ssl(0, nullptr);
+			std::atexit(WaitForExchanges);
+		});
+		if (tls_) {
+			auto *ssl = new httplib::SSLClient(host_, port_);
+			ex->client.reset(ssl);
+			ssl->enable_server_certificate_verification(true);
+			ssl->enable_server_hostname_verification(true);
+			// Never OpenSSL's compiled-in default directory (it differs between the manylinux build container
+			// and the runtime image): the first known system bundle, plus QOD_QDRANT_CA_FILE, both read with the
+			// C++ library, so DuckDB's file system (enable_external_access) is never involved. Loaded separately,
+			// so a bad block in one source cannot drop the certificates of the other.
+			ssl->enable_system_ca(false);
+			auto extra = ca_file_.empty() ? std::string() : ReadPem(ca_file_);
+			bool trusted = false;
+			for (auto *pem : std::initializer_list<const std::string *> {&SystemBundle(), &extra}) {
+				if (pem->find(kPemBegin) != std::string::npos) {
+					ssl->load_ca_cert_store(pem->data(), pem->size());
+					trusted = true;
+				}
 			}
+			if (!trusted) {
+				result.failure = Failure::Tls;
+				result.detail = "no CA certificate: no system bundle found and QOD_QDRANT_CA_FILE unset or unreadable";
+				return result;
+			}
+		} else {
+			ex->client.reset(new httplib::ClientImpl(host_, port_));
 		}
-		if (!trusted) {
-			result.failure = Failure::Tls;
-			result.detail = "no CA certificate: no system bundle found and QOD_QDRANT_CA_FILE unset or unreadable";
-			return result;
+		auto &client = *ex->client;
+		if (proxy_.kind == ProxySetting::Kind::Through) {
+			// The proxy resolves and connects to the endpoint: for https through a CONNECT tunnel, whose TLS is
+			// still verified against the endpoint's host; for http by forwarding the request.
+			client.set_proxy(proxy_.host, proxy_.port);
+			if (!proxy_.user.empty()) {
+				// Basic, sent by httplib only where the proxy reads it: the CONNECT for https (never inside the
+				// tunnel), the forwarded request for http.
+				client.set_proxy_basic_auth(proxy_.user, proxy_.password);
+			}
 		}
 		client.set_follow_location(false);
 		client.set_keep_alive(false);
-		// The TCP connect and the TLS handshake each get the connection timeout: half the remaining time
+		// The TCP connect and, for https, the TLS handshake each get the connection timeout: half the remaining time
 		// each keeps both within the deadline.
 		auto connect_ms = remaining / 2;
 		client.set_connection_timeout(time_t(connect_ms / 1000), time_t((connect_ms % 1000) * 1000));
@@ -231,7 +262,7 @@ public:
 			setsockopt(sock, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
 		});
 #endif
-		ex->path = path;
+		ex->path = base_path_ + path;
 		ex->body = body;
 		ex->headers = {{"api-key", api_key_}, {"Accept", "application/json"}};
 		ex->limit = options.max_response_bytes;
@@ -298,6 +329,8 @@ public:
 			// httplib's own timeouts are set from the deadline and may fire before this loop sees it, reporting
 			// a plain read failure: any failure once the deadline passed is the deadline.
 			result.failure = Failure::Timeout;
+		} else if (error == httplib::Error::ProxyConnection) {
+			result.failure = Failure::Proxy;
 		} else if (IsTlsError(error)) {
 			result.failure = Failure::Tls;
 		} else if (IsConnectionError(error)) {
@@ -310,6 +343,13 @@ public:
 			return result;
 		}
 		result.status = ex->status;
+		if (proxy_.kind == ProxySetting::Kind::Through && result.status == 407) {
+			// A forwarding proxy (plain http) asking for credentials, or refusing the ones configured.
+			result.failure = Failure::Proxy;
+			result.detail = proxy_.user.empty() ? "the proxy asked for credentials, HTTP 407"
+			                                    : "the proxy refused the credentials, HTTP 407";
+			return result;
+		}
 		if (result.status >= 300 && result.status < 400) {
 			result.failure = Failure::Redirect;
 			result.detail = "redirect refused, HTTP " + std::to_string(result.status);
@@ -320,22 +360,29 @@ public:
 	}
 
 private:
+	bool tls_;
 	std::string host_;
 	int port_;
+	std::string base_path_;
 	std::string api_key_;
 	std::string ca_file_;
+	ProxySetting proxy_;
 };
 
 } // namespace
 
-std::unique_ptr<Transport> MakeHttpsTransport(const std::string &endpoint, const std::string &api_key,
-                                              const std::string &ca_file) {
-	// endpoint is an allowlisted origin (EndpointSyntaxError passed): https://host[:port]
-	auto rest = endpoint.substr(std::string("https://").size());
-	auto colon = rest.find(':');
-	auto host = rest.substr(0, colon);
-	int port = colon == std::string::npos ? 443 : std::stoi(rest.substr(colon + 1));
-	return std::unique_ptr<Transport>(new HttpsTransport(host, port, api_key, ca_file));
+std::unique_ptr<Transport> MakeHttpTransport(const std::string &endpoint, const std::string &api_key,
+                                             const std::string &ca_file, const ProxySetting &proxy) {
+	// endpoint is an accepted endpoint (EndpointSyntaxError passed): http(s)://host[:port][/path]
+	bool tls = endpoint.compare(0, 8, "https://") == 0;
+	auto rest = endpoint.substr(tls ? 8 : 7);
+	auto slash = rest.find('/');
+	auto authority = rest.substr(0, slash);
+	auto base_path = slash == std::string::npos ? std::string() : rest.substr(slash);
+	auto colon = authority.find(':');
+	auto host = authority.substr(0, colon);
+	int port = colon == std::string::npos ? (tls ? 443 : 80) : std::stoi(authority.substr(colon + 1));
+	return std::unique_ptr<Transport>(new HttpTransport(tls, host, port, base_path, api_key, ca_file, proxy));
 }
 
 } // namespace qod_qdrant

@@ -5,9 +5,9 @@
 #include "catalog/storage.hpp"
 #include "duckdb/main/config.hpp"
 #include "errors.hpp"
-#include "host_flags.hpp"
 #include "lower/search.hpp"
 #include "settings.hpp"
+#include "transport/transport.hpp"
 
 #include <cstdlib>
 
@@ -18,17 +18,19 @@ void QdrantExtension::Load(ExtensionLoader &loader) {
 	auto &config = DBConfig::GetConfig(loader.GetDatabaseInstance());
 	RegisterSettings(config);
 	RegisterSecretType(loader);
-	auto raw = std::getenv(kAllowlistEnv);
-	auto allowlist = ParseAllowlist(raw);
-	if (!raw && HostIsStandalone()) {
-		// Standalone with no allowlist: the DuckDB user owns this process, so every https origin is accepted.
-		// Set, the variable means exactly what it means in QoD; QoD itself never takes this branch.
-		allowlist.first = {kAnyHttpsOrigin};
-	}
+	auto allowlist = ParseAllowlist(std::getenv(kAllowlistEnv));
 	if (allowlist.second > 0) {
 		LogDetail("-", SearchCode::ConfigInvalid,
-		          std::string(kAllowlistEnv) + ": " + std::to_string(allowlist.second) + " entries are not origins, ignored",
+		          std::string(kAllowlistEnv) + ": " + std::to_string(allowlist.second) + " entries are not valid endpoints, ignored",
 		          "");
+	}
+	if (allowlist.first.open) {
+		// Reuses SearchCode::ConfigInvalid because LogDetail has no levels; this is a notice, not an error.
+		LogDetail("-", SearchCode::ConfigInvalid, kOpenAllowlistWarning, "");
+	}
+	auto proxy = ProxyFromEnv();
+	if (proxy.kind == ProxySetting::Kind::Invalid) {
+		LogDetail("-", SearchCode::ConfigInvalid, proxy.reason + ": every Qdrant request is refused", "");
 	}
 	RegisterStorage(config, std::move(allowlist.first));
 	RegisterSearchFunctions(loader);

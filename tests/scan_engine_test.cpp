@@ -89,11 +89,14 @@ int main(int argc, char **argv) {
 	       RunSql(*e.setup, "SELECT path, readonly FROM duckdb_databases() WHERE database_name = 'search_docs'"),
 	       "qdrant:fs-qdrant-1|true");
 	{
-		// The allowlist is the snapshot taken at load: a database loaded with an empty one refuses every
-		// endpoint, and the first database keeps its own although the environment changed since.
-		Engine empty("");
-		Contains("empty allowlist at load", empty.Attach("search_docs", config),
-		         "endpoint: the deployment allowlist (QOD_QDRANT_ALLOWED_ENDPOINTS) is empty or unset");
+		// The allowlist is the snapshot taken at load: a database loaded with an empty one accepts any
+		// endpoint (open mode), one loaded with only malformed entries refuses every endpoint, and the
+		// first database keeps its own although the environment changed since.
+		Engine open("");
+		Expect("empty allowlist at load is open", open.Attach("search_docs", foreign), "");
+		Engine closed("qdrant:6333");
+		Contains("malformed allowlist at load refuses", closed.Attach("search_docs", config),
+		         "endpoint: is not in the deployment allowlist (QOD_QDRANT_ALLOWED_ENDPOINTS)");
 		Expect("allowlist snapshot survives an env change", e.Attach("a8", config), "");
 		Expect("detach", RunSql(*e.setup, "DETACH a8"), "");
 	}

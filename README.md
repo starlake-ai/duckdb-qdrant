@@ -23,15 +23,15 @@ ORDER BY d._qod_score DESC;
 - Filter before you rank: `filter_sql := 'status = ''published'''` runs inside Qdrant, so the top 10 are the top 10 published documents.
 - Search in your language. Keyword search can use the language your collection was indexed in, French as easily as English, and you can search both at once.
 - Read a collection like a table: `SELECT status, count(*) FROM kb.main.docs GROUP BY status` works as you'd expect.
-- Stay safe by default. It only reads from Qdrant, always verifies TLS, and keeps API keys in DuckDB secrets rather than in your configs.
+- Stay safe by default. It only reads from Qdrant, verifies TLS on every https endpoint, and keeps API keys in DuckDB secrets rather than in your configs.
 
 ## Get started
 
 **1. Get the extension.** It isn't in DuckDB's community extensions yet, so for now you build it once from source. You need CMake, Ninja, a recent C++ compiler and OpenSSL 3:
 
 ```sh
-git clone --recurse-submodules https://github.com/starlake-ai/qod_qdrant
-cd qod_qdrant
+git clone --recurse-submodules https://github.com/starlake-ai/qod-qdrant
+cd qod-qdrant
 GEN=ninja make release
 ./build/release/duckdb -unsigned
 ```
@@ -110,10 +110,7 @@ Every config key, every function and the limits are in the [reference](docs/REFE
 
 ## Where it stands
 
-qod_qdrant is a preview. It builds and passes its tests on Linux (x86_64 and arm64), macOS (Apple silicon) and Windows (x86_64), an integration suite checks it against Qdrant 1.20.2 on every push, and it also runs inside [QoD (Quack on Demand)](https://github.com/starlake-ai/qod). Still to come:
-
-- `INSTALL qod_qdrant FROM community`, so you can skip building it
-- plain HTTP to a Qdrant on your own machine, for local development
+qod_qdrant is a preview. It builds and passes its tests on Linux (x86_64 and arm64), macOS (Apple silicon) and Windows (x86_64), an integration suite checks it against Qdrant 1.20.2 on every push, and it also runs inside [QoD (Quack on Demand)](https://github.com/starlake-ai/qod). Still to come: `INSTALL qod_qdrant FROM community`, so you can skip building it.
 
 ## Contributing
 

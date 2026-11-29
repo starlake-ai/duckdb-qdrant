@@ -1,7 +1,5 @@
 #include "transport/remote.hpp"
 
-#include "catalog/config.hpp"
-
 #include "ast/json.hpp"
 #include "duckdb/common/exception.hpp"
 #include "duckdb/main/client_context.hpp"
@@ -59,9 +57,9 @@ std::string Excerpt(const std::string &body) {
 
 std::string RemotePost(duckdb::ClientContext &context, const RemoteTarget &target, const SearchLimits &limits,
                        const std::string &path, const std::string &body, bool may_retry) {
-	if (!target.allowlist.count(target.endpoint) && !target.allowlist.count(kAnyHttpsOrigin)) {
+	if (!target.allowlist.Accepts(target.endpoint)) {
 		Fail(target.source_id, SearchCode::SourceUnavailable, kUnavailable,
-		     "endpoint is not in the deployment allowlist snapshot", target.api_key);
+		     "endpoint is not accepted by the deployment allowlist snapshot", target.api_key);
 	}
 	if (int64_t(body.size()) > limits.max_request_bytes) {
 		Raise(SearchCode::BudgetExceeded, "the search request is larger than search_max_request_bytes");
@@ -124,6 +122,7 @@ std::string RemotePost(duckdb::ClientContext &context, const RemoteTarget &targe
 			     "the search response is larger than search_max_response_bytes", "response too large", target.api_key);
 		case Failure::Redirect:
 		case Failure::Tls:
+		case Failure::Proxy:
 			Fail(target.source_id, SearchCode::SourceUnavailable, kUnavailable,
 			     std::string(FailureName(result.failure)) + ": " + result.detail, target.api_key);
 		}
