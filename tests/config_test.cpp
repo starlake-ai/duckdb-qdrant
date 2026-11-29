@@ -12,7 +12,7 @@ using namespace qod_qdrant_test;
 
 namespace {
 std::string sample;
-const std::set<std::string> kAllowlist {"https://qdrant.internal:6333"};
+const EndpointAllowlist kAllowlist {false, {"https://qdrant.internal:6333"}};
 const std::string kFieldLine = "{ \"name\": \"owner_id\", \"path\": \"owner_id\", \"type\": \"BIGINT\", \"required\": true }";
 const std::string kVectorLine = "{ \"name\": \"text_dense\", \"dimensions\": 768, \"datatype\": \"float32\",\n"
                                 "          \"dependsOn\": [\"body\", \"title\"], \"modelVersion\": \"e5-large-v2@1\" }";
@@ -135,7 +135,7 @@ std::string Canonical(const SourceConfig &config) {
 }
 
 //! The errors of `raw` joined by " | ", or "accepted".
-std::string Errs(const std::string &raw, const std::set<std::string> &allowlist = kAllowlist) {
+std::string Errs(const std::string &raw, const EndpointAllowlist &allowlist = kAllowlist) {
 	auto result = ParseConfig(raw, allowlist);
 	if (result.config) {
 		return result.errors.empty() ? "accepted" : "accepted with errors";
@@ -234,10 +234,17 @@ int main(int argc, char **argv) {
 	       "collections[0].fields: field names must be unique");
 
 	auto userinfo = Errs(P("https://qdrant.internal:6333", "https://u:pw@qdrant.internal:6333"));
-	Contains("userinfo endpoint", userinfo, "endpoint: endpoint must be https://host[:port]", "pw@");
+	Contains("userinfo endpoint", userinfo, std::string("endpoint: ") + kEndpointSyntaxRule, "pw@");
 	Expect("endpoint outside the allowlist", Errs(P("https://qdrant.internal:6333", "https://other.internal:6333")),
 	       "endpoint: is not in the deployment allowlist (QOD_QDRANT_ALLOWED_ENDPOINTS)");
-	Contains("empty allowlist", Errs(sample, {}), "is empty or unset");
+	Expect("closed allowlist with no endpoint", Errs(sample, EndpointAllowlist {}),
+	       "endpoint: is not in the deployment allowlist (QOD_QDRANT_ALLOWED_ENDPOINTS)");
+	Expect("open allowlist takes a never-listed http endpoint with a base path",
+	       Errs(P("https://qdrant.internal:6333", "http://never.listed.internal:8080/qdrant"), EndpointAllowlist {true, {}}),
+	       "accepted");
+	Expect("open allowlist still checks the syntax",
+	       Errs(P("https://qdrant.internal:6333", "https://h/"), EndpointAllowlist {true, {}}),
+	       std::string("endpoint: ") + kEndpointSyntaxRule);
 
 	for (auto k : {"qdrant_api_key", "1KEY", "KEY-1", ""}) {
 		Expect(std::string("secret name ") + k, Errs(P("\"QDRANT_API_KEY\"", std::string("\"") + k + "\"")),
@@ -346,42 +353,62 @@ int main(int argc, char **argv) {
 	       "collections[0].vectors[0].datatype: must be float32");
 
 	for (auto e : {"https://qdrant.internal:6333", "https://qdrant", "https://10.0.0.7:443", "https://a-b.example.com:65535",
-	               "https://x.y.z:1"}) {
-		ExpectTrue(std::string("origin ") + e, !EndpointSyntaxError(e).has_value());
+	               "https://x.y.z:1", "http://qdrant.internal:6333", "http://qdrant", "https://proxy.internal/qdrant",
+	               "http://proxy.internal:8080/a/B.c/d_e~f-g", "https://proxy.internal/..x/x.."}) {
+		ExpectTrue(std::string("endpoint ") + e, !EndpointSyntaxError(e).has_value());
 	}
-	for (auto e : {"http://qdrant.internal:6333", "https://qdrant.internal:6333/", "https://qdrant.internal:6333/collections",
-	               "https://qdrant.internal:6333?x=1", "https://qdrant.internal:6333#f", "https://user:pw@qdrant.internal:6333",
+	for (auto e : {"ftp://qdrant.internal", "https://qdrant.internal:6333/", "https://qdrant.internal//x",
+	               "https://qdrant.internal/x/", "https://qdrant.internal/./x", "https://qdrant.internal/x/..",
+	               "https://qdrant.internal/a%20b", "https://qdrant.internal/a b", "https://qdrant.internal:6333?x=1",
+	               "https://qdrant.internal/x?x=1", "https://qdrant.internal:6333#f", "https://user:pw@qdrant.internal:6333",
 	               "https://Qdrant.Internal:6333", "https://qdrant.internal:0", "https://qdrant.internal:06333",
 	               "https://qdrant.internal:", "https://-qdrant.internal", "https://qdrant..internal", "https://[::1]:6333",
-	               " https://qdrant.internal:6333", "https://qdrant.internal:6333\n", "HTTPS://qdrant.internal", ""}) {
-		ExpectTrue(std::string("not an origin: ") + e, EndpointSyntaxError(e).has_value());
+	               " https://qdrant.internal:6333", "https://qdrant.internal:6333\n", "HTTPS://qdrant.internal",
+	               "Http://qdrant.internal", "https://qdrant.internal/\xc3\xa4", ""}) {
+		ExpectTrue(std::string("not an endpoint: ") + e, EndpointSyntaxError(e).has_value());
 	}
 	Expect("port above 65535", EndpointSyntaxError("https://qdrant.internal:65536").value_or(""), "endpoint port must be 1..65535");
-	Expect("longer than any origin", EndpointSyntaxError("https://" + std::string(260, 'a')).value_or(""),
-	       "endpoint is longer than any valid origin");
-	Expect("length in UTF-16 units, as Plan 2 counts", EndpointSyntaxError("https://" + std::string(258, 'a') + "\xf0\x9f\x98\x80").value_or(""),
-	       "endpoint is longer than any valid origin");
-	Expect("267 characters is still judged by the origin rule",
-	       EndpointSyntaxError("https://" + std::string(253, 'a') + ":65535").value_or(""),
-	       "endpoint must be https://host[:port] with a lowercase host and no path, query, fragment or userinfo");
+	Expect("longer than 2048", EndpointSyntaxError("https://h/" + std::string(2040, 'a')).value_or(""),
+	       "endpoint is longer than 2048 characters");
+	Expect("length in UTF-16 units, as Plan 2 counts",
+	       EndpointSyntaxError("https://h/" + std::string(2037, 'a') + "\xf0\x9f\x98\x80").value_or(""),
+	       "endpoint is longer than 2048 characters");
+	Expect("the syntax rule", EndpointSyntaxError("https://h/x?y").value_or(""), kEndpointSyntaxRule);
+	Expect("the syntax rule text", kEndpointSyntaxRule,
+	       "endpoint must be http(s)://host[:port][/path] with a lowercase host, path segments of [A-Za-z0-9._~-] and "
+	       "no query, fragment, userinfo or trailing /");
 	std::string long_host = std::string(63, 'a') + "." + std::string(63, 'a') + "." + std::string(63, 'a') + "." + std::string(62, 'a');
 	ExpectTrue("long host is 254 characters", long_host.size() == 254);
 	Expect("host above 253", EndpointSyntaxError("https://" + long_host).value_or(""), "endpoint host is longer than 253 characters");
+	Expect("over-long host with a bad path is a syntax error", EndpointSyntaxError("https://" + long_host + "/a/").value_or(""),
+	       kEndpointSyntaxRule);
+	Expect("host length beats a dot segment", EndpointSyntaxError("https://" + long_host + "/./x").value_or(""),
+	       "endpoint host is longer than 253 characters");
+	Expect("port range beats a dot segment", EndpointSyntaxError("https://h:65536/..").value_or(""),
+	       "endpoint port must be 1..65535");
+	Expect("empty segment beats port range", EndpointSyntaxError("https://h:65536/a/").value_or(""), kEndpointSyntaxRule);
+	std::string many_segments = "https://h";
+	for (int i = 0; i < 1015; ++i) {
+		many_segments += "/a";
+	}
+	ExpectTrue("1015 segments", !EndpointSyntaxError(many_segments).has_value());
 	Contains("endpoint error never repeats userinfo", EndpointSyntaxError("https://user:s3cr3t@qdrant.internal").value_or(""),
 	         "endpoint", "s3cr3t");
-	auto allow = ParseAllowlist(" https://a.example , http://bad.example, ,https://b.example:8443,https://a.example");
-	Expect("allowlist origins", std::to_string(allow.first.size()) + " " + *allow.first.begin() + " " +
-	                                *allow.first.rbegin() + " dropped " + std::to_string(allow.second),
-	       "2 https://a.example https://b.example:8443 dropped 1");
-	ExpectTrue("unset allowlist", ParseAllowlist(nullptr).first.empty() && ParseAllowlist(nullptr).second == 0);
-	ExpectTrue("blank allowlist", ParseAllowlist("  ").first.empty() && ParseAllowlist("  ").second == 0);
-	ExpectTrue("the any-origin entry cannot come from the variable",
-	           ParseAllowlist("*").first.empty() && ParseAllowlist("*").second == 1 &&
-	               ParseAllowlist("https://a.example,*").first.count(kAnyHttpsOrigin) == 0);
-	Contains("the QoD host still refuses every endpoint with the variable unset",
-	         ParseConfig(sample, ParseAllowlist(nullptr).first).errors.empty() ? std::string("accepted")
-	                                                                           : ParseConfig(sample, ParseAllowlist(nullptr).first).errors[0],
-	         "is empty or unset, so no endpoint is accepted");
+	auto allow = ParseAllowlist(" https://a.example , ftp://bad.example, ,https://b.example:8443,http://c/x,https://a.example");
+	Expect("allowlist endpoints", std::string(allow.first.open ? "open " : "closed ") + std::to_string(allow.first.endpoints.size()) +
+	                                  " " + *allow.first.endpoints.begin() + " dropped " + std::to_string(allow.second),
+	       "closed 3 http://c/x dropped 1");
+	for (auto raw : {static_cast<const char *>(nullptr), "", "  ", " , ,"}) {
+		auto parsed = ParseAllowlist(raw);
+		ExpectTrue(std::string("open allowlist: '") + (raw ? raw : "(unset)") + "'",
+		           parsed.first.open && parsed.first.endpoints.empty() && parsed.second == 0);
+	}
+	auto malformed = ParseAllowlist("qdrant:6333");
+	ExpectTrue("a malformed value stays closed", !malformed.first.open && malformed.first.endpoints.empty() && malformed.second == 1);
+	ExpectTrue("open accepts a valid endpoint", EndpointAllowlist {true, {}}.Accepts("http://anything.internal:1/base"));
+	ExpectTrue("open refuses an invalid one", !EndpointAllowlist {true, {}}.Accepts("https://anything.internal/"));
+	ExpectTrue("closed takes members only", EndpointAllowlist {false, {"https://a"}}.Accepts("https://a") &&
+	                                            !EndpointAllowlist {false, {"https://a"}}.Accepts("http://a"));
 	sample2 = ReadFile(fixtures + "sample2.json");
 	auto parsed2 = ParseConfig(sample2, kAllowlist);
 	ExpectTrue("sample2 accepted", parsed2.config.has_value() && parsed2.errors.empty());

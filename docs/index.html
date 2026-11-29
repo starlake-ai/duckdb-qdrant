@@ -218,14 +218,14 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
     <div class="feature">
       <span class="where">CREATE SECRET (TYPE qdrant, ...)</span>
       <h3>Strict by default</h3>
-      <p>Unknown config keys are refused, error messages name the path and the rule but never a value, keys live in DuckDB secrets, and TLS is always verified.</p>
+      <p>Unknown config keys are refused, error messages name the path and the rule but never a value, keys live in DuckDB secrets, and TLS is verified on every https endpoint.</p>
     </div>
   </div>
 </section>
 
 <section aria-labelledby="start">
   <h2 id="start">Quick start</h2>
-  <p class="intro">Until the community listing is live, build it from source: <code>git clone --recurse-submodules https://github.com/starlake-ai/qod_qdrant</code>, then <code>GEN=ninja make release</code>, and load <code>build/release/extension/qod_qdrant/qod_qdrant.duckdb_extension</code> in a DuckDB started with <code>-unsigned</code>.</p>
+  <p class="intro">Until the community listing is live, build it from source: <code>git clone --recurse-submodules https://github.com/starlake-ai/qod-qdrant</code>, then <code>GEN=ninja make release</code>, and load <code>build/release/extension/qod_qdrant/qod_qdrant.duckdb_extension</code> in a DuckDB started with <code>-unsigned</code>.</p>
   <div class="steps">
     <div class="step"><div>
       <h3>Install and load</h3>
@@ -284,7 +284,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
     <table>
       <thead><tr><th>Key</th><th>What it holds</th></tr></thead>
       <tbody>
-        <tr><td>endpoint</td><td>The Qdrant origin, <code>https://host[:port]</code>, no path.</td></tr>
+        <tr><td>endpoint</td><td>The Qdrant endpoint, <code>http(s)://host[:port][/path]</code>, with an optional base path every request goes under.</td></tr>
         <tr><td>apiKeySecret</td><td>The name of the secret that holds the API key, <code>[A-Z][A-Z0-9_]{0,63}</code>. A literal key in the config is refused.</td></tr>
         <tr><td>guarantee</td><td><code>exact_isolated</code> (the default) or <code>filtered_retrieval</code>. Keyword and hybrid searches with a keyword branch run only under <code>filtered_retrieval</code>.</td></tr>
         <tr><td>collections[]</td><td>1 to 64 entries, each a table: <code>schema</code>, <code>table</code>, the Qdrant <code>collection</code>, <code>generation</code> and <code>schemaVersion</code> (integers, 1 or more).</td></tr>
@@ -349,7 +349,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
     <ul class="plain">
       <li>Sources are read-only; the extension never writes to Qdrant.</li>
       <li>Budgets cap k, request and response size, deadline, concurrency and prefetch depth, each a DuckDB setting.</li>
-      <li>Endpoints must be HTTPS; plain HTTP is planned for loopback hosts only, for local development.</li>
+      <li>Endpoints are <code>http</code> or <code>https</code>; plain <code>http</code> sends the API key unencrypted, so keep it on a network you trust. <code>QOD_QDRANT_PROXY</code> routes every Qdrant request through a forward proxy.</li>
     </ul>
   </div>
 </section>
@@ -377,7 +377,6 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
       <h3>Release <span class="pill next">planned</span></h3>
       <ul>
         <li><code>INSTALL qod_qdrant FROM community</code></li>
-        <li>Plain HTTP on loopback hosts, for local development</li>
       </ul>
     </div>
   </div>
@@ -385,7 +384,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 24px; display: flex; fl
 
 <footer>
   <span>qod_qdrant · MIT License · © 2026 Starlake AI</span>
-  <span>Repository: <a href="https://github.com/starlake-ai/qod_qdrant">github.com/starlake-ai/qod_qdrant</a></span>
+  <span>Repository: <a href="https://github.com/starlake-ai/qod-qdrant">github.com/starlake-ai/qod-qdrant</a></span>
 </footer>
 
 </div>

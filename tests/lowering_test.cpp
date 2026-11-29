@@ -74,7 +74,7 @@ int main(int argc, char **argv) {
 	                  "{ \"name\": \"title\", \"path\": \"title\", \"type\": \"VARCHAR\", \"required\": false }",
 	                  "{ \"name\": \"title\", \"path\": \"meta.title\", \"type\": \"DOUBLE\", \"required\": false }, "
 	                  "{ \"name\": \"published\", \"path\": \"meta.published\", \"type\": \"BOOLEAN\", \"required\": false }");
-	auto parsed = ParseConfig(rich, {"https://qdrant.internal:6333"});
+	auto parsed = ParseConfig(rich, EndpointAllowlist {false, {"https://qdrant.internal:6333"}});
 	if (!parsed.config) {
 		std::cerr << "fixture refused: " << parsed.errors.at(0) << std::endl;
 		return 1;

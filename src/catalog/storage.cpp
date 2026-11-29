@@ -113,7 +113,7 @@ public:
 
 } // namespace
 
-void RegisterStorage(DBConfig &config, std::set<std::string> allowlist) {
+void RegisterStorage(DBConfig &config, EndpointAllowlist allowlist) {
 	auto info = make_shared_ptr<QdrantStorageInfo>();
 	info->allowlist = std::move(allowlist);
 	auto extension = make_shared_ptr<QdrantStorageExtension>();

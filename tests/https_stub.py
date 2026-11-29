@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """An HTTPS stand-in for Qdrant's points/scroll and points/query, for the connector's tests only.
 
-usage: https_stub.py --cert C --key K --port-file F --log L --api-key KEY --points P
+usage: https_stub.py --cert C --key K --port-file F --log L --api-key KEY --points P [--plain] [--base PREFIX]
+
+With --plain it serves plain HTTP (no --cert/--key); with --base it serves only paths under PREFIX, answering
+404 elsewhere.
 
 It applies the filter shapes the connector sends (must, should, match value, match any) with Qdrant's
 semantics (missing or null never matches, types must agree, an array matches when an element does),
-appends "POST <path>" to the log for every request, and answers 401 without the right api-key header.
+appends "POST <path>" to the log for every request (suffixed " proxy-authorization" when one arrived, which a
+proxy's credentials never should), and answers 401 without the right api-key header.
 Collections named redirect, slow, big, fail503 and flaky misbehave on purpose.
 """
 import argparse
@@ -107,10 +111,16 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(int(self.headers.get("Content-Length", "0")))
         with LOCK:
             with open(ARGS.log, "a") as log:
-                log.write("POST " + self.path + "\n")
+                leak = " proxy-authorization" if "Proxy-Authorization" in self.headers else ""
+                log.write("POST " + self.path + leak + "\n")
+        path = self.path
+        if ARGS.base:
+            if not path.startswith(ARGS.base + "/"):
+                return self.reply(404, {"status": {"error": "Not found"}, "time": 0})
+            path = path[len(ARGS.base):]
         if self.headers.get("api-key") != ARGS.api_key:
             return self.reply(401, {"status": {"error": "Unauthorized"}, "time": 0})
-        parts = self.path.split("/")
+        parts = path.split("/")
         if len(parts) != 5 or parts[1] != "collections" or parts[3] != "points" or parts[4] not in ("scroll", "query"):
             return self.reply(404, {"status": {"error": "Not found"}, "time": 0})
         name, op = parts[2], parts[4]
@@ -159,15 +169,22 @@ class StubServer(ThreadingHTTPServer):
 def main():
     global ARGS, POINTS
     parser = argparse.ArgumentParser()
-    for flag in ("--cert", "--key", "--port-file", "--log", "--api-key", "--points"):
+    for flag in ("--port-file", "--log", "--api-key", "--points"):
         parser.add_argument(flag, required=True)
+    parser.add_argument("--cert")
+    parser.add_argument("--key")
+    parser.add_argument("--plain", action="store_true")
+    parser.add_argument("--base", default="")
     ARGS = parser.parse_args()
+    if not ARGS.plain and not (ARGS.cert and ARGS.key):
+        parser.error("--cert and --key are required unless --plain")
     with open(ARGS.points) as f:
         POINTS = json.load(f)
     server = StubServer(("127.0.0.1", 0), Handler)
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(ARGS.cert, ARGS.key)
-    server.socket = context.wrap_socket(server.socket, server_side=True)
+    if not ARGS.plain:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(ARGS.cert, ARGS.key)
+        server.socket = context.wrap_socket(server.socket, server_side=True)
     with open(ARGS.port_file + ".tmp", "w") as f:
         f.write(str(server.server_address[1]))
     os.replace(ARGS.port_file + ".tmp", ARGS.port_file)

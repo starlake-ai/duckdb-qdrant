@@ -1,8 +1,12 @@
 #include "transport/transport.hpp"
 
+#include "catalog/config.hpp"
+
 #include <cerrno>
 #include <cstdlib>
 #include <fcntl.h>
+#include <fstream>
+#include <iterator>
 #include <mutex>
 #ifndef _WIN32
 #include <unistd.h>
@@ -26,10 +30,86 @@ const char *FailureName(Failure failure) {
 		return "redirect";
 	case Failure::Tls:
 		return "tls";
+	case Failure::Proxy:
+		return "proxy";
 	case Failure::Other:
 		return "other";
 	}
 	return "other";
+}
+
+ProxySetting ParseProxy(const char *value) {
+	ProxySetting setting;
+	std::string text(value ? value : "");
+	auto first = text.find_first_not_of(" \t\r\n");
+	if (first == std::string::npos) {
+		return setting;
+	}
+	text = text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
+	setting.kind = ProxySetting::Kind::Invalid;
+	setting.reason = std::string(kProxyEnv) + " is set but is not http://host:port (credentials go in " +
+	                 kProxyAuthFileEnv + ")";
+	const std::string scheme = "http://";
+	if (text.compare(0, scheme.size(), scheme) != 0 || EndpointSyntaxError(text)) {
+		return setting;
+	}
+	auto authority = text.substr(scheme.size());
+	auto colon = authority.find(':');
+	if (authority.find('/') != std::string::npos || colon == std::string::npos) {
+		return setting;
+	}
+	setting.kind = ProxySetting::Kind::Through;
+	setting.reason.clear();
+	setting.host = authority.substr(0, colon);
+	setting.port = std::stoi(authority.substr(colon + 1));
+	return setting;
+}
+
+bool ParseProxyAuth(std::string content, std::string &user, std::string &password) {
+	while (!content.empty() && (content.back() == '\n' || content.back() == '\r')) {
+		content.pop_back();
+	}
+	auto colon = content.find(':');
+	if (colon == 0 || colon == std::string::npos) {
+		return false;
+	}
+	for (unsigned char c : content) {
+		if (c < 0x20 || c == 0x7f) {
+			return false;
+		}
+	}
+	user = content.substr(0, colon);
+	password = content.substr(colon + 1);
+	return true;
+}
+
+ProxySetting ProxyFromEnv() {
+	auto setting = ParseProxy(std::getenv(kProxyEnv));
+	const char *file = std::getenv(kProxyAuthFileEnv);
+	if (!file || !*file || setting.kind == ProxySetting::Kind::Invalid) {
+		return setting;
+	}
+	ProxySetting invalid;
+	invalid.kind = ProxySetting::Kind::Invalid;
+	if (setting.kind == ProxySetting::Kind::Direct) {
+		invalid.reason = std::string(kProxyAuthFileEnv) + " is set but " + kProxyEnv + " is not";
+		return invalid;
+	}
+	// The C++ library, never DuckDB's file system, as for QOD_QDRANT_CA_FILE.
+	std::ifstream in(file, std::ios::binary);
+	std::string content;
+	if (in) {
+		content.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	}
+	if (!in.good() && !in.eof()) {
+		invalid.reason = std::string(kProxyAuthFileEnv) + " is set but its file cannot be read";
+		return invalid;
+	}
+	if (content.size() > kMaxProxyAuthBytes || !ParseProxyAuth(content, setting.user, setting.password)) {
+		invalid.reason = std::string(kProxyAuthFileEnv) + "'s file is not one line user:password";
+		return invalid;
+	}
+	return setting;
 }
 
 #ifdef QOD_QDRANT_TESTING
@@ -85,7 +165,7 @@ std::unique_ptr<Transport> MakeTransport(const std::string &endpoint, const std:
 	}
 #endif
 	auto ca = std::getenv("QOD_QDRANT_CA_FILE");
-	return MakeHttpsTransport(endpoint, api_key, ca ? ca : "");
+	return MakeHttpTransport(endpoint, api_key, ca ? ca : "", ProxyFromEnv());
 }
 
 } // namespace qod_qdrant

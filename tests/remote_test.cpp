@@ -45,7 +45,7 @@ int main() {
 	close(fd);
 	setenv("QOD_QDRANT_TEST_REQUEST_LOG", log_path, 1);
 
-	RemoteTarget target {"fs-1", "https://qdrant.internal:6333", "key-abc", {"https://qdrant.internal:6333"}};
+	RemoteTarget target {"fs-1", "https://qdrant.internal:6333", "key-abc", EndpointAllowlist {false, {"https://qdrant.internal:6333"}}};
 	SearchLimits limits;
 	auto log_lines = [&] {
 		auto text = ReadFile(log_path);
@@ -140,11 +140,25 @@ int main() {
 	Contains("request budget", ErrorOf([&] { post(true); }), "search_budget_exceeded: ");
 	limits = SearchLimits();
 	RemoteTarget outside = target;
-	outside.allowlist = {"https://other.internal:6333"};
+	outside.allowlist = EndpointAllowlist {false, {"https://other.internal:6333"}};
 	Contains("endpoint rechecked", ErrorOf([&] { RemotePost(context, outside, limits, "/x", "{}", true); }),
 	         "search_source_unavailable: ");
 	Expect("no request sent for either", std::to_string(Backend().CallCount()), "0");
 	Expect("nor logged", log_lines(), logged);
+	RemoteTarget open = target;
+	open.endpoint = "http://never.listed.internal:8080/base";
+	open.allowlist = EndpointAllowlist {true, {}};
+	Backend().Reset();
+	Backend().replies = {Reply(200, "{\"result\":{}}")};
+	Expect("an open allowlist sends to a never-listed endpoint", RemotePost(context, open, limits, "/x", "{}", true),
+	       "{\"result\":{}}");
+	Expect("one call", std::to_string(Backend().CallCount()), "1");
+	Backend().Reset();
+	RemoteTarget none = target;
+	none.allowlist = EndpointAllowlist {};
+	Contains("a closed allowlist with no endpoint refuses", ErrorOf([&] { RemotePost(context, none, limits, "/x", "{}", true); }),
+	         "search_source_unavailable: ");
+	Expect("and sends nothing", std::to_string(Backend().CallCount()), "0");
 	Contains("the request log never holds the api key", ReadFile(log_path), "\"method\":\"POST\"", "key-abc");
 
 	auto &limiter = RequestLimiter::Instance();

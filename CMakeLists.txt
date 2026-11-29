@@ -14,14 +14,14 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
-# libqod_qdrant.a: the private qod_qdrant extension, linked into the public qod-node through
-# QOD_EXTRA_EXTENSIONS (scripts/build-node.sh). It is compiled against the public core's native
+# libqod_qdrant.a: the qod_qdrant extension, linked into core's qod-node through
+# QOD_EXTRA_EXTENSIONS (scripts/build-node.sh). It is compiled against core's native
 # headers (QOD_CORE_DIR/native/qod-node/src) and the DuckDB release core finds at DUCKDB_HOME.
 option(QOD_QDRANT_TESTS "Build the unit and engine tests (ctest)" OFF)
 option(QOD_QDRANT_TESTING "Compile the test-only hooks: transport override and QOD_QDRANT_TEST_REQUEST_LOG" OFF)
 option(QOD_QDRANT_ASAN "Build this project's targets and tests (not core's) with AddressSanitizer; a test binary run outside ctest needs ASAN_OPTIONS=detect_container_overflow=0" OFF)
 
-set(QOD_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../quack-on-demand" CACHE PATH "Public core checkout at QOD_CORE_REF")
+set(QOD_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../quack-on-demand" CACHE PATH "Core checkout at QOD_CORE_REF")
 get_filename_component(QOD_CORE_DIR "${QOD_CORE_DIR}" ABSOLUTE)
 set(QOD_NODE_DIR "${QOD_CORE_DIR}/native/qod-node")
 if(NOT EXISTS "${QOD_NODE_DIR}/src/protected_scan.hpp")

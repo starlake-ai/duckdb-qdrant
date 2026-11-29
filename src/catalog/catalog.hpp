@@ -30,7 +30,7 @@ struct QdrantSource {
 	std::string api_key;
 	std::string config_digest;
 	SourceConfig config;
-	std::set<std::string> allowlist;
+	EndpointAllowlist allowlist;
 	//! The tenant's enabled request fields (the ATTACH's REQUEST_FIELDS, none when absent): the paths a raw
 	//! qod_search(request := ...) may pass to Qdrant unchecked.
 	std::vector<std::string> request_fields;

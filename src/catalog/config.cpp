@@ -243,7 +243,7 @@ const JsonNode *Get(const Members &m, const std::string &key) {
 
 class Decoder {
 public:
-	Decoder(const std::set<std::string> &allowlist) : allowlist_(allowlist) {
+	Decoder(const EndpointAllowlist &allowlist) : allowlist_(allowlist) {
 	}
 
 	std::vector<std::string> errs;
@@ -294,7 +294,7 @@ public:
 	}
 
 private:
-	const std::set<std::string> &allowlist_;
+	const EndpointAllowlist &allowlist_;
 
 	void Err(const std::string &path, const std::string &msg) {
 		errs.push_back(path + ": " + msg);
@@ -418,12 +418,7 @@ private:
 			Err("endpoint", *why);
 			return std::nullopt;
 		}
-		if (allowlist_.empty()) {
-			Err("endpoint", std::string("the deployment allowlist (") + kAllowlistEnv +
-			                    ") is empty or unset, so no endpoint is accepted");
-			return std::nullopt;
-		}
-		if (!allowlist_.count(e) && !allowlist_.count(kAnyHttpsOrigin)) {
+		if (!allowlist_.Accepts(e)) {
 			Err("endpoint", std::string("is not in the deployment allowlist (") + kAllowlistEnv + ")");
 			return std::nullopt;
 		}
@@ -742,32 +737,49 @@ private:
 	}
 };
 
+
+bool SegmentChar(char c) {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || Digit(c) || c == '.' || c == '_' || c == '~' || c == '-';
+}
+
+const std::string kHttpsScheme = "https://";
+const std::string kHttpScheme = "http://";
+
 } // namespace
 
+const char *const kEndpointSyntaxRule =
+    "endpoint must be http(s)://host[:port][/path] with a lowercase host, path segments of [A-Za-z0-9._~-] and no "
+    "query, fragment, userinfo or trailing /";
+const char *const kOpenAllowlistWarning =
+    "QOD_QDRANT_ALLOWED_ENDPOINTS is unset or empty: any http or https Qdrant endpoint is accepted";
+
 std::optional<std::string> EndpointSyntaxError(const std::string &endpoint) {
-	static const std::string kGeneric =
-	    "endpoint must be https://host[:port] with a lowercase host and no path, query, fragment or userinfo";
-	const std::string scheme = "https://";
-	// Plan 2's MaxLength (QdrantEndpoint.scala): "https://".length + 253 + ":65535".length = 267 UTF-16
-	// units, checked before the origin rule.
-	if (Utf16Length(endpoint) > 8 + 253 + 6) {
-		return std::string("endpoint is longer than any valid origin");
+	// Plan 2's MaxLength (QdrantEndpoint.scala), in UTF-16 units, checked before the syntax.
+	if (Utf16Length(endpoint) > kMaxEndpointChars) {
+		return "endpoint is longer than " + std::to_string(kMaxEndpointChars) + " characters";
 	}
-	if (endpoint.compare(0, scheme.size(), scheme) != 0) {
-		return kGeneric;
+	std::string rest;
+	if (endpoint.compare(0, kHttpsScheme.size(), kHttpsScheme) == 0) {
+		rest = endpoint.substr(kHttpsScheme.size());
+	} else if (endpoint.compare(0, kHttpScheme.size(), kHttpScheme) == 0) {
+		rest = endpoint.substr(kHttpScheme.size());
+	} else {
+		return std::string(kEndpointSyntaxRule);
 	}
-	auto rest = endpoint.substr(scheme.size());
-	auto colon = rest.find(':');
-	auto host = rest.substr(0, colon);
+	auto slash = rest.find('/');
+	auto authority = rest.substr(0, slash);
+	auto path = slash == std::string::npos ? std::string() : rest.substr(slash);
+	auto colon = authority.find(':');
+	auto host = authority.substr(0, colon);
 	std::string port;
 	if (colon != std::string::npos) {
-		port = rest.substr(colon + 1);
+		port = authority.substr(colon + 1);
 		if (port.empty() || port.size() > 5 || port[0] < '1' || port[0] > '9') {
-			return kGeneric;
+			return std::string(kEndpointSyntaxRule);
 		}
 		for (auto c : port) {
 			if (!Digit(c)) {
-				return kGeneric;
+				return std::string(kEndpointSyntaxRule);
 			}
 		}
 	}
@@ -775,12 +787,30 @@ std::optional<std::string> EndpointSyntaxError(const std::string &endpoint) {
 	while (true) {
 		auto dot = host.find('.', start);
 		if (!IsLabel(host.substr(start, dot == std::string::npos ? std::string::npos : dot - start))) {
-			return kGeneric;
+			return std::string(kEndpointSyntaxRule);
 		}
 		if (dot == std::string::npos) {
 			break;
 		}
 		start = dot + 1;
+	}
+	// The path: "/" segment, repeated; no empty segment, no "." or "..".
+	size_t at = 0;
+	while (at < path.size()) {
+		auto next = path.find('/', at + 1);
+		auto segment = path.substr(at + 1, next == std::string::npos ? std::string::npos : next - at - 1);
+		if (segment.empty()) {
+			return std::string(kEndpointSyntaxRule);
+		}
+		for (auto c : segment) {
+			if (!SegmentChar(c)) {
+				return std::string(kEndpointSyntaxRule);
+			}
+		}
+		if (next == std::string::npos) {
+			break;
+		}
+		at = next;
 	}
 	if (host.size() > 253) {
 		return std::string("endpoint host is longer than 253 characters");
@@ -788,25 +818,40 @@ std::optional<std::string> EndpointSyntaxError(const std::string &endpoint) {
 	if (!port.empty() && std::stol(port) > 65535) {
 		return std::string("endpoint port must be 1..65535");
 	}
+	// Dot segments are the last rule, after the regex-level checks and both range checks (as in Scala).
+	for (size_t at = 0; at < path.size();) {
+		auto next = path.find('/', at + 1);
+		auto segment = path.substr(at + 1, next == std::string::npos ? std::string::npos : next - at - 1);
+		if (segment == "." || segment == "..") {
+			return std::string(kEndpointSyntaxRule);
+		}
+		if (next == std::string::npos) {
+			break;
+		}
+		at = next;
+	}
 	return std::nullopt;
 }
 
-std::pair<std::set<std::string>, size_t> ParseAllowlist(const char *raw) {
-	std::set<std::string> origins;
+bool EndpointAllowlist::Accepts(const std::string &endpoint) const {
+	return !EndpointSyntaxError(endpoint) && (open || endpoints.count(endpoint));
+}
+
+std::pair<EndpointAllowlist, size_t> ParseAllowlist(const char *raw) {
+	EndpointAllowlist allowlist;
 	size_t dropped = 0;
-	if (!raw) {
-		return {origins, 0};
-	}
-	std::string text(raw);
+	size_t entries = 0;
+	std::string text(raw ? raw : "");
 	size_t start = 0;
 	while (start <= text.size()) {
 		auto comma = text.find(',', start);
 		auto entry = Trim(text.substr(start, comma == std::string::npos ? std::string::npos : comma - start));
 		if (!entry.empty()) {
+			++entries;
 			if (EndpointSyntaxError(entry)) {
 				++dropped;
 			} else {
-				origins.insert(entry);
+				allowlist.endpoints.insert(entry);
 			}
 		}
 		if (comma == std::string::npos) {
@@ -814,10 +859,11 @@ std::pair<std::set<std::string>, size_t> ParseAllowlist(const char *raw) {
 		}
 		start = comma + 1;
 	}
-	return {origins, dropped};
+	allowlist.open = entries == 0;
+	return {allowlist, dropped};
 }
 
-ConfigResult ParseConfig(const std::string &raw, const std::set<std::string> &allowlist) {
+ConfigResult ParseConfig(const std::string &raw, const EndpointAllowlist &allowlist) {
 	ConfigResult result;
 	if (raw.size() > kMaxConfigBytes) {
 		result.errors.push_back("config is larger than " + std::to_string(kMaxConfigBytes) + " bytes");

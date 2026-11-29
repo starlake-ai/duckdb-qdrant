@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The private node end to end at the native level. scripts/build-node.sh links libqod_qdrant.a into the
+# The search node end to end at the native level. scripts/build-node.sh links libqod_qdrant.a into the
 # public qod-node; the linked binary must carry the extension (marker, functions, settings), keep the
 # search_* settings out of a tenant's initSql, and attach a source whose endpoint is a local HTTPS stub in
 # trusted init while refusing an invalid config. Through the same core and extension, linked_node_probe
