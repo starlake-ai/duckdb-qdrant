@@ -1,0 +1,3 @@
+# LF on every checkout, Windows included: the test fixtures are matched byte for byte and the bash scripts
+# fail on CRLF.
+* text=auto eol=lf
