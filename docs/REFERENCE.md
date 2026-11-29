@@ -42,4 +42,13 @@ Declare exactly the options your loader used to index the collection. Qdrant che
 
 ## Tests
 
-`make test_release` runs the sqllogictests in `test/sql`, and `test/integration` when a Qdrant is up: `scripts/qdrant-it.sh up` starts Qdrant 1.20.2 with a throwaway TLS CA and api-key and seeds it, then `source .cache/qdrant-it/env && make test_release`; `scripts/qdrant-it.sh down` stops it. Inside qod-search, `scripts/build-node.sh` builds the QoD variant and its C++ unit tests (`tests/`).
+`make test_release` runs the sqllogictests in `test/sql`, and `test/integration` when a Qdrant is up: `scripts/qdrant-it.sh up` starts Qdrant 1.20.2 with a throwaway TLS CA and api-key and seeds it, then `source .cache/qdrant-it/env && make test_release`; `scripts/qdrant-it.sh down` stops it. The C++ unit and engine tests (`tests/`) build the QoD variant, against a checkout of [QoD core](https://github.com/starlake-ai/qod) (its `native/qod-node` sources) and a DuckDB release with its full headers:
+
+```sh
+cmake -S . -B build/unit -G Ninja -DQOD_CORE_DIR=../quack-on-demand -DDUCKDB_HOME=<duckdb> \
+  -DQOD_QDRANT_TESTS=ON -DQOD_QDRANT_TESTING=1
+cmake --build build/unit
+ctest --test-dir build/unit -E '^linked_node_test$'
+```
+
+CI runs them on Linux and macOS against the core ref in `.github/workflows/UnitTests.yml`. `linked_node_test` links a whole qod-node with qod-search's `scripts/build-node.sh`, so it runs in qod-search, which runs every one of these tests too.
