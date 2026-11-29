@@ -10,12 +10,13 @@ endif()
 # Otherwise: the C++ unit tests (tests/, ctest). The same sources and stand-ins, built as a static library
 # against an official DuckDB release found at DUCKDB_HOME: its shared library under lib/ and the release tag's
 # full src/include tree under include/ (the planner hooks need the internal headers).
+# Before project(): with MSVC, project() itself defaults the build type to Debug.
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "")
+endif()
 project(qod_qdrant CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-if(NOT CMAKE_BUILD_TYPE)
-  set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
-endif()
 
 option(QOD_QDRANT_TESTING "Compile the test-only hooks: transport override and QOD_QDRANT_TEST_REQUEST_LOG" ON)
 option(QOD_QDRANT_ASAN "Build with AddressSanitizer" OFF)
@@ -27,9 +28,24 @@ find_path(DUCKDB_INCLUDE_DIR duckdb.hpp HINTS ${DUCKDB_HOME}/include NO_DEFAULT_
 if(NOT DUCKDB_INCLUDE_DIR OR NOT EXISTS ${DUCKDB_INCLUDE_DIR}/duckdb/planner/planner_extension.hpp)
   message(FATAL_ERROR "DUCKDB_HOME/include must hold DuckDB's full src/include tree of the release tag")
 endif()
-find_library(DUCKDB_LIB duckdb HINTS ${DUCKDB_HOME}/lib NO_DEFAULT_PATH)
-if(NOT DUCKDB_LIB)
-  message(FATAL_ERROR "DUCKDB_HOME/lib lacks the release libduckdb (unpack duckdb-shared-libs-<platform>.tar.gz there)")
+if(WIN32)
+  # DuckDB's Windows DLL exports its public API only, not the internals the catalog and planner hooks use:
+  # link the release's static library (duckdb-static-libs-windows-<arch>.tar.gz), its bundled extensions,
+  # which its extension loader references, and the static release runtime it was built with.
+  find_library(DUCKDB_LIB duckdb_static HINTS ${DUCKDB_HOME}/lib NO_DEFAULT_PATH)
+  if(NOT DUCKDB_LIB)
+    message(FATAL_ERROR "DUCKDB_HOME/lib lacks duckdb_static.lib (unpack duckdb-static-libs-<platform>.tar.gz there)")
+  endif()
+  file(GLOB DUCKDB_STATIC_DEPS "${DUCKDB_HOME}/lib/*_extension.lib" "${DUCKDB_HOME}/lib/duckdb_loadable_extensions.lib"
+    "${DUCKDB_HOME}/lib/duckdb_httplib.lib")
+  list(APPEND DUCKDB_STATIC_DEPS ws2_32 rstrtmgr bcrypt crypt32)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)
+  set(OPENSSL_MSVC_STATIC_RT TRUE)
+else()
+  find_library(DUCKDB_LIB duckdb HINTS ${DUCKDB_HOME}/lib NO_DEFAULT_PATH)
+  if(NOT DUCKDB_LIB)
+    message(FATAL_ERROR "DUCKDB_HOME/lib lacks the release libduckdb (unpack duckdb-shared-libs-<platform>.tar.gz there)")
+  endif()
 endif()
 find_package(Threads REQUIRED)
 find_package(OpenSSL 3.0 REQUIRED)
@@ -44,7 +60,7 @@ add_library(qod_qdrant STATIC ${QOD_QDRANT_SOURCES})
 # host/standalone first: its stand-ins are the host interface (protected_scan.hpp, node_hooks.hpp, ...).
 target_include_directories(qod_qdrant PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/host/standalone" "${CMAKE_CURRENT_SOURCE_DIR}/host"
   "${CMAKE_CURRENT_SOURCE_DIR}/src" "${DUCKDB_INCLUDE_DIR}" PRIVATE "${CMAKE_BINARY_DIR}/httplib_include")
-target_link_libraries(qod_qdrant PUBLIC ${DUCKDB_LIB} Threads::Threads ${CMAKE_DL_LIBS} OpenSSL::SSL OpenSSL::Crypto)
+target_link_libraries(qod_qdrant PUBLIC ${DUCKDB_LIB} ${DUCKDB_STATIC_DEPS} Threads::Threads ${CMAKE_DL_LIBS} OpenSSL::SSL OpenSSL::Crypto)
 # Trust is only what the transport loads itself (known bundle paths, QOD_QDRANT_CA_FILE), never the macOS
 # keychain, which httplib would otherwise link against Security and CoreFoundation for.
 target_compile_definitions(qod_qdrant PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT CPPHTTPLIB_DISABLE_MACOSX_AUTOMATIC_ROOT_CERTIFICATES)
@@ -54,6 +70,10 @@ endif()
 if(MSVC)
   # DuckDB's headers make translation units with more sections than MSVC's default object format holds.
   target_compile_options(qod_qdrant PUBLIC /bigobj)
+endif()
+if(WIN32)
+  # DuckDB's headers then declare its API without dllimport.
+  target_compile_definitions(qod_qdrant PUBLIC DUCKDB_STATIC_BUILD)
 endif()
 set(QOD_QDRANT_ASAN_FLAGS -fsanitize=address -fno-omit-frame-pointer)
 if(QOD_QDRANT_ASAN)
@@ -91,10 +111,3 @@ foreach(script IN LISTS QOD_QDRANT_SCRIPT_TESTS)
   get_filename_component(name "${script}" NAME_WE)
   add_test(NAME ${name} COMMAND ${BASH} "${script}" "${QOD_QDRANT_TEST_DIR}" "${CMAKE_BINARY_DIR}")
 endforeach()
-
-# Windows has no rpath: every test finds duckdb.dll (next to duckdb.lib) through PATH.
-if(WIN32)
-  get_property(QOD_QDRANT_TESTS DIRECTORY PROPERTY TESTS)
-  set_property(TEST ${QOD_QDRANT_TESTS} APPEND PROPERTY ENVIRONMENT_MODIFICATION
-    "PATH=path_list_prepend:${QOD_DUCKDB_LIB_DIR}")
-endif()
