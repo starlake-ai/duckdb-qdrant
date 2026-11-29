@@ -49,3 +49,5 @@ cmake -S . -B build/unit -G Ninja -DDUCKDB_HOME=<duckdb>
 cmake --build build/unit
 ctest --test-dir build/unit
 ```
+
+The `*_standalone_test` engine tests load the extension into plain DuckDB, as a user does, and answer for Qdrant with a scripted transport (`tests/fake_transport.hpp`), so they check the exact requests sent and the rows returned without a Qdrant.
