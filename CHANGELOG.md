@@ -2,7 +2,7 @@
 
 All notable changes to the `qdrant` DuckDB extension are listed here. The project follows [semantic versioning](https://semver.org/). While it is in preview (0.x), the SQL surface may change between minor versions, and each change of that kind is called out below.
 
-## Unreleased
+## 0.2.0 (2026-11-30)
 
 Breaking: the extension and its SQL surface drop the `qod_` prefix, so the names mean something to people who don't use QoD. Rename these in your scripts:
 
