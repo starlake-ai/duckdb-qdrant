@@ -3,11 +3,10 @@
 # as extensions/qdrant/description.yml (drop this header comment if you like).
 #
 # Before submitting, check:
-# - repo.ref is the commit you want built. It still points at v0.1.0, which was published as qod_qdrant:
-#   set it to the v0.2.0 commit (the first release named qdrant). Bump extension.version and repo.ref together.
+# - repo.ref is the commit you want built: the v0.2.0 tag commit. Bump extension.version and repo.ref together.
 # - excluded_platforms mirrors exclude_archs in .github/workflows/MainDistributionPipeline.yml.
 # - If the community CI needs a pinned vcpkg for OpenSSL, add vcpkg_commit under extension (duckir does this).
-# - "qdrant" was still free in the community repository on 2026-11-29. Check again before submitting.
+# - "qdrant" was still free in the community repository on 2026-11-30. Check again before submitting.
 
 extension:
   name: qdrant
@@ -22,7 +21,7 @@ extension:
 
 repo:
   github: starlake-ai/duckdb-qdrant
-  ref: aa9bbab6fd703c24b8c32511654c76737bf3f7e2
+  ref: 1bd528b9197e1d3d0d36a7f4c9e309c0c83c16b0
 
 docs:
   hello_world: |
