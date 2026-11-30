@@ -21,7 +21,7 @@ extension:
     - hayssams
 
 repo:
-  github: starlake-ai/qod-qdrant
+  github: starlake-ai/duckdb-qdrant
   ref: aa9bbab6fd703c24b8c32511654c76737bf3f7e2
 
 docs:
@@ -66,5 +66,5 @@ docs:
     Built by Starlake, and also the search engine inside QoD (Quack on Demand). A community extension, not
     affiliated with or endorsed by Qdrant.
 
-    Documentation: https://starlake-ai.github.io/qod-qdrant/ and the
-    [reference](https://github.com/starlake-ai/qod-qdrant/blob/main/docs/REFERENCE.md).
+    Documentation: https://starlake-ai.github.io/duckdb-qdrant/ and the
+    [reference](https://github.com/starlake-ai/duckdb-qdrant/blob/main/docs/REFERENCE.md).

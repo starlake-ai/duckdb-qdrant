@@ -33,7 +33,7 @@ cat > "$work/openssl.cnf" <<'EOF'
 distinguished_name = dn
 prompt = no
 [dn]
-CN = qod-qdrant-test-ca
+CN = duckdb-qdrant-test-ca
 [ca]
 basicConstraints = critical, CA:TRUE
 keyUsage = critical, keyCertSign, cRLSign

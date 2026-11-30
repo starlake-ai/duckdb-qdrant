@@ -15,8 +15,8 @@ Issues labeled `good first issue` are a good place to begin.
 You need CMake, Ninja, a recent C++ compiler and OpenSSL 3:
 
 ```sh
-git clone --recurse-submodules https://github.com/starlake-ai/qod-qdrant
-cd qod-qdrant
+git clone --recurse-submodules https://github.com/starlake-ai/duckdb-qdrant
+cd duckdb-qdrant
 GEN=ninja make release
 ```
 

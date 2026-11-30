@@ -5,9 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![DuckDB 2.0.1](https://img.shields.io/badge/DuckDB-2.0.1-yellow.svg)
 ![Qdrant 1.20.2](https://img.shields.io/badge/Qdrant-1.20.2-red.svg)
-[![Distribution](https://github.com/starlake-ai/qod-qdrant/actions/workflows/MainDistributionPipeline.yml/badge.svg?branch=main)](https://github.com/starlake-ai/qod-qdrant/actions/workflows/MainDistributionPipeline.yml)
-[![Unit tests](https://github.com/starlake-ai/qod-qdrant/actions/workflows/UnitTests.yml/badge.svg?branch=main)](https://github.com/starlake-ai/qod-qdrant/actions/workflows/UnitTests.yml)
-[![Integration](https://github.com/starlake-ai/qod-qdrant/actions/workflows/Integration.yml/badge.svg?branch=main)](https://github.com/starlake-ai/qod-qdrant/actions/workflows/Integration.yml)
+[![Distribution](https://github.com/starlake-ai/duckdb-qdrant/actions/workflows/MainDistributionPipeline.yml/badge.svg?branch=main)](https://github.com/starlake-ai/duckdb-qdrant/actions/workflows/MainDistributionPipeline.yml)
+[![Unit tests](https://github.com/starlake-ai/duckdb-qdrant/actions/workflows/UnitTests.yml/badge.svg?branch=main)](https://github.com/starlake-ai/duckdb-qdrant/actions/workflows/UnitTests.yml)
+[![Integration](https://github.com/starlake-ai/duckdb-qdrant/actions/workflows/Integration.yml/badge.svg?branch=main)](https://github.com/starlake-ai/duckdb-qdrant/actions/workflows/Integration.yml)
 
 You keep your documents and embeddings in Qdrant, and the rest of your data in Parquet files, CSV or a database. The `qdrant` extension lets one DuckDB query do both: find the most relevant documents, then join, filter and aggregate them like any other table. You don't need a separate search script or any glue code.
 
@@ -19,7 +19,7 @@ JOIN read_parquet('owners.parquet') AS o USING (doc_id)
 ORDER BY d._qdrant_score DESC;
 ```
 
-**[Website and full documentation](https://starlake-ai.github.io/qod-qdrant/)** · [Reference](docs/REFERENCE.md) · [Releases](https://github.com/starlake-ai/qod-qdrant/releases) · [Changelog](CHANGELOG.md)
+**[Website and full documentation](https://starlake-ai.github.io/duckdb-qdrant/)** · [Reference](docs/REFERENCE.md) · [Releases](https://github.com/starlake-ai/duckdb-qdrant/releases) · [Changelog](CHANGELOG.md)
 
 ## What you can do
 
@@ -38,7 +38,7 @@ ORDER BY d._qdrant_score DESC;
 
 ## Get started
 
-**1. Get the extension.** Download the file for your platform from the [latest release](https://github.com/starlake-ai/qod-qdrant/releases/latest). There are builds for Linux (x86_64, arm64), macOS (Apple silicon) and Windows (x86_64, arm64), all for DuckDB 2.0.1, with their checksums in `SHA256SUMS`. The binaries are not signed by DuckDB yet, so start DuckDB with `-unsigned` (or `SET allow_unsigned_extensions = true` in a client), then load the file:
+**1. Get the extension.** Download the file for your platform from the [latest release](https://github.com/starlake-ai/duckdb-qdrant/releases/latest). There are builds for Linux (x86_64, arm64), macOS (Apple silicon) and Windows (x86_64, arm64), all for DuckDB 2.0.1, with their checksums in `SHA256SUMS`. The binaries are not signed by DuckDB yet, so start DuckDB with `-unsigned` (or `SET allow_unsigned_extensions = true` in a client), then load the file:
 
 ```sh
 duckdb -unsigned
@@ -131,8 +131,8 @@ Every config key, every function and the limits are in the [reference](docs/REFE
 You need CMake, Ninja, a recent C++ compiler and OpenSSL 3:
 
 ```sh
-git clone --recurse-submodules https://github.com/starlake-ai/qod-qdrant
-cd qod-qdrant
+git clone --recurse-submodules https://github.com/starlake-ai/duckdb-qdrant
+cd duckdb-qdrant
 GEN=ninja make release
 ./build/release/duckdb -unsigned
 ```
@@ -143,7 +143,7 @@ LOAD 'build/release/extension/qdrant/qdrant.duckdb_extension';
 
 ## Where it stands
 
-The extension is a preview, and its SQL surface may still change before a stable release. It builds and passes its tests on Linux (x86_64 and arm64), macOS (Apple silicon) and Windows (x86_64 and arm64), and an integration suite checks it against Qdrant 1.20.2 on every push. Prebuilt binaries are on the [releases page](https://github.com/starlake-ai/qod-qdrant/releases). Still to come: `INSTALL qdrant FROM community`, so you can skip the download and the `-unsigned` flag.
+The extension is a preview, and its SQL surface may still change before a stable release. It builds and passes its tests on Linux (x86_64 and arm64), macOS (Apple silicon) and Windows (x86_64 and arm64), and an integration suite checks it against Qdrant 1.20.2 on every push. Prebuilt binaries are on the [releases page](https://github.com/starlake-ai/duckdb-qdrant/releases). Still to come: `INSTALL qdrant FROM community`, so you can skip the download and the `-unsigned` flag.
 
 ## Who makes it
 

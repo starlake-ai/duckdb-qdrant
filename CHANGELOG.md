@@ -18,6 +18,8 @@ Breaking: the extension and its SQL surface drop the `qod_` prefix, so the names
 
 `ATTACH ... (TYPE qdrant)`, secrets of type `qdrant`, the config keys, the `search_*` settings and the error codes don't change.
 
+The repository moved from starlake-ai/qod-qdrant to [starlake-ai/duckdb-qdrant](https://github.com/starlake-ai/duckdb-qdrant), and the website to https://starlake-ai.github.io/duckdb-qdrant/. GitHub redirects the old repository URLs; the old website URL no longer works.
+
 ## 0.1.0 (2026-11-29)
 
 First preview, published as `qod_qdrant`.
