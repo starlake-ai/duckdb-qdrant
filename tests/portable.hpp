@@ -30,7 +30,7 @@ inline int unsetenv(const char *name) {
 #endif
 #endif
 
-namespace qod_qdrant_test {
+namespace duckdb_qdrant_test {
 
 //! Windows: stdout in binary mode, so a line ends in \n as on POSIX rather than \r\n.
 inline void BinaryStdout() {
@@ -64,4 +64,4 @@ inline std::string MakeTempFile(const std::string &stem) {
 #endif
 }
 
-} // namespace qod_qdrant_test
+} // namespace duckdb_qdrant_test

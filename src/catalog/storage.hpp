@@ -7,9 +7,9 @@
 #include <set>
 #include <string>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
-//! The deployment allowlist, read once at extension load (QOD_QDRANT_ALLOWED_ENDPOINTS): open, or exactly these endpoints.
+//! The deployment allowlist, read once at extension load (DUCKDB_QDRANT_ALLOWED_ENDPOINTS): open, or exactly these endpoints.
 struct QdrantStorageInfo : public duckdb::StorageExtensionInfo {
 	EndpointAllowlist allowlist;
 };
@@ -21,4 +21,4 @@ void RegisterStorage(duckdb::DBConfig &config, EndpointAllowlist allowlist);
 //! [A-Za-z0-9_-]{1,128}, as Plan 2 bounds FederatedSource.id.
 bool IsSourceId(const std::string &id);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

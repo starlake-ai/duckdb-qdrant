@@ -11,14 +11,14 @@
 #include <string>
 #include <vector>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
-//! The virtual column ids of every qdrant scan: _qod_id (VARCHAR) and _qod_score (DOUBLE, NULL on scroll).
+//! The virtual column ids of every qdrant scan: _qdrant_id (VARCHAR) and _qdrant_score (DOUBLE, NULL on scroll).
 duckdb::column_t IdColumn();
 duckdb::column_t ScoreColumn();
 duckdb::virtual_column_map_t VirtualColumns();
 
-//! A point id as _qod_id: decimal for an unsigned integer, lowercase hyphenated text for a UUID.
+//! A point id as _qdrant_id: decimal for an unsigned integer, lowercase hyphenated text for a UUID.
 //! Throws ResponseError for anything else.
 std::string FormatPointId(const JsonNode &id);
 
@@ -39,8 +39,8 @@ duckdb::Value ToDuckValue(const std::optional<FieldValue> &value, FieldType type
 //! search_query_unsupported otherwise.
 void CheckScanColumns(const std::vector<duckdb::column_t> &column_ids, const CollectionSpec &spec);
 
-//! Writes `row` into `output` at `row_index`, one value per scan column id (field, _qod_id, _qod_score).
+//! Writes `row` into `output` at `row_index`, one value per scan column id (field, _qdrant_id, _qdrant_score).
 void EmitRow(const DecodedRow &row, const std::vector<duckdb::column_t> &column_ids, const CollectionSpec &spec,
              duckdb::DataChunk &output, duckdb::idx_t row_index);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

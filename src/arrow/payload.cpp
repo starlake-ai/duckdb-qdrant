@@ -3,7 +3,7 @@
 #include "errors.hpp"
 #include "lower/lowering.hpp"
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 using namespace duckdb;
 
 column_t IdColumn() {
@@ -16,8 +16,8 @@ column_t ScoreColumn() {
 
 virtual_column_map_t VirtualColumns() {
 	virtual_column_map_t result;
-	result.insert(make_pair(IdColumn(), TableColumn(Identifier("_qod_id"), LogicalType::VARCHAR)));
-	result.insert(make_pair(ScoreColumn(), TableColumn(Identifier("_qod_score"), LogicalType::DOUBLE)));
+	result.insert(make_pair(IdColumn(), TableColumn(Identifier("_qdrant_id"), LogicalType::VARCHAR)));
+	result.insert(make_pair(ScoreColumn(), TableColumn(Identifier("_qdrant_score"), LogicalType::DOUBLE)));
 	return result;
 }
 
@@ -159,4 +159,4 @@ void EmitRow(const DecodedRow &row, const std::vector<column_t> &column_ids, con
 	}
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

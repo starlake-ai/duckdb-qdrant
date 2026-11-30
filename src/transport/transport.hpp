@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 using Clock = std::chrono::steady_clock;
 
@@ -21,7 +21,7 @@ struct CallOptions {
 	std::shared_ptr<void> lease;
 };
 
-//! Proxy: QOD_QDRANT_PROXY is invalid (no request is sent), or the proxy refused the request (its CONNECT answer
+//! Proxy: DUCKDB_QDRANT_PROXY is invalid (no request is sent), or the proxy refused the request (its CONNECT answer
 //! was not 200, or it asked for credentials or refused the ones configured).
 enum class Failure { None, Connect, Timeout, Cancelled, TooLarge, Redirect, Tls, Proxy, Other };
 const char *FailureName(Failure failure);
@@ -35,14 +35,14 @@ struct TransportResult {
 	std::string detail;
 };
 
-//! QOD_QDRANT_PROXY: the forward proxy every Qdrant request goes through, http://host:port. https requests are
+//! DUCKDB_QDRANT_PROXY: the forward proxy every Qdrant request goes through, http://host:port. https requests are
 //! tunnelled with CONNECT, so TLS stays end to end and the proxy sees only the host and port; plain http requests
 //! are forwarded in absolute form, so the proxy sees them whole, the api-key header included.
-constexpr const char *kProxyEnv = "QOD_QDRANT_PROXY";
-//! QOD_QDRANT_PROXY_AUTH_FILE: a file holding the proxy's Basic credentials, one line user:password. Never in a
+constexpr const char *kProxyEnv = "DUCKDB_QDRANT_PROXY";
+//! DUCKDB_QDRANT_PROXY_AUTH_FILE: a file holding the proxy's Basic credentials, one line user:password. Never in a
 //! variable: a node's environment is readable by its SQL users, and core strips only secret-looking names.
 //! Proxy-Authorization goes only to the proxy: on the CONNECT for https, never inside the tunnel.
-constexpr const char *kProxyAuthFileEnv = "QOD_QDRANT_PROXY_AUTH_FILE";
+constexpr const char *kProxyAuthFileEnv = "DUCKDB_QDRANT_PROXY_AUTH_FILE";
 constexpr size_t kMaxProxyAuthBytes = 4096;
 
 struct ProxySetting {
@@ -60,7 +60,7 @@ struct ProxySetting {
 	std::string reason;
 };
 
-//! The setting a QOD_QDRANT_PROXY value names (null is unset), without credentials. The value is trimmed; a valid
+//! The setting a DUCKDB_QDRANT_PROXY value names (null is unset), without credentials. The value is trimmed; a valid
 //! one is http://host:port with the endpoint rules' lowercase host, an explicit port and nothing after it (no
 //! user:password@ either).
 ProxySetting ParseProxy(const char *value);
@@ -69,7 +69,7 @@ ProxySetting ParseProxy(const char *value);
 //! control character; the password is everything after the first colon.
 bool ParseProxyAuth(std::string content, std::string &user, std::string &password);
 
-//! QOD_QDRANT_PROXY with QOD_QDRANT_PROXY_AUTH_FILE's credentials, the file read now (at most
+//! DUCKDB_QDRANT_PROXY with DUCKDB_QDRANT_PROXY_AUTH_FILE's credentials, the file read now (at most
 //! kMaxProxyAuthBytes). An auth file set without a proxy, unreadable or not user:password is Invalid.
 ProxySetting ProxyFromEnv();
 
@@ -87,15 +87,15 @@ public:
 std::unique_ptr<Transport> MakeHttpTransport(const std::string &endpoint, const std::string &api_key,
                                              const std::string &ca_file, const ProxySetting &proxy = ProxySetting());
 
-//! The node's transport: MakeHttpTransport with QOD_QDRANT_CA_FILE and ProxyFromEnv, or the testing override.
+//! The node's transport: MakeHttpTransport with DUCKDB_QDRANT_CA_FILE and ProxyFromEnv, or the testing override.
 std::unique_ptr<Transport> MakeTransport(const std::string &endpoint, const std::string &api_key);
 
-#ifdef QOD_QDRANT_TESTING
+#ifdef DUCKDB_QDRANT_TESTING
 using TransportFactory = std::function<std::unique_ptr<Transport>(const std::string &endpoint, const std::string &api_key)>;
 //! Test builds only: every later MakeTransport uses `factory` (nullptr restores the real transport).
 void SetTransportFactoryForTesting(TransportFactory factory);
-//! Test builds only: appends `line` to the file named by QOD_QDRANT_TEST_REQUEST_LOG, when set.
+//! Test builds only: appends `line` to the file named by DUCKDB_QDRANT_TEST_REQUEST_LOG, when set.
 void AppendRequestLog(const std::string &line);
 #endif
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

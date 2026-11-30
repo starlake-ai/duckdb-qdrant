@@ -1,8 +1,8 @@
 # name: test/sql/config.test
 # description: ATTACH refuses a config with an unknown key and a source that is not READ_ONLY, before any I/O
-# group: [qod_qdrant]
+# group: [qdrant]
 
-require qod_qdrant
+require qdrant
 
 statement ok
 CREATE SECRET q (TYPE qdrant, API_KEY 'k');

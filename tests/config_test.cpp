@@ -7,8 +7,8 @@
 #include <algorithm>
 #include <cstdlib>
 
-using namespace qod_qdrant;
-using namespace qod_qdrant_test;
+using namespace duckdb_qdrant;
+using namespace duckdb_qdrant_test;
 
 namespace {
 std::string sample;
@@ -236,9 +236,9 @@ int main(int argc, char **argv) {
 	auto userinfo = Errs(P("https://qdrant.internal:6333", "https://u:pw@qdrant.internal:6333"));
 	Contains("userinfo endpoint", userinfo, std::string("endpoint: ") + kEndpointSyntaxRule, "pw@");
 	Expect("endpoint outside the allowlist", Errs(P("https://qdrant.internal:6333", "https://other.internal:6333")),
-	       "endpoint: is not in the deployment allowlist (QOD_QDRANT_ALLOWED_ENDPOINTS)");
+	       "endpoint: is not in the deployment allowlist (DUCKDB_QDRANT_ALLOWED_ENDPOINTS)");
 	Expect("closed allowlist with no endpoint", Errs(sample, EndpointAllowlist {}),
-	       "endpoint: is not in the deployment allowlist (QOD_QDRANT_ALLOWED_ENDPOINTS)");
+	       "endpoint: is not in the deployment allowlist (DUCKDB_QDRANT_ALLOWED_ENDPOINTS)");
 	Expect("open allowlist takes a never-listed http endpoint with a base path",
 	       Errs(P("https://qdrant.internal:6333", "http://never.listed.internal:8080/qdrant"), EndpointAllowlist {true, {}}),
 	       "accepted");
@@ -254,15 +254,15 @@ int main(int argc, char **argv) {
 	       "apiKeySecret: must match [A-Z][A-Z0-9_]{0,63}");
 	Expect("longest secret name", Errs(P("\"QDRANT_API_KEY\"", "\"K" + std::string(63, '_') + "\"")), "accepted");
 
-	for (auto n : {"Main", "_qod_x", "1main", "ma-in", ""}) {
+	for (auto n : {"Main", "_qdrant_x", "1main", "ma-in", ""}) {
 		Expect(std::string("schema name ") + n, Errs(P("\"schema\": \"main\"", std::string("\"schema\": \"") + n + "\"")),
 		       "collections[0].schema: must match [a-z][a-z0-9_]{0,62}");
 	}
 	Expect("schema too long", Errs(P("\"schema\": \"main\"", "\"schema\": \"" + std::string(64, 'm') + "\"")),
 	       "collections[0].schema: must match [a-z][a-z0-9_]{0,62}");
-	Expect("reserved table", Errs(P("\"table\": \"contracts\"", "\"table\": \"_qod_score\"")),
+	Expect("reserved table", Errs(P("\"table\": \"contracts\"", "\"table\": \"_qdrant_score\"")),
 	       "collections[0].table: must match [a-z][a-z0-9_]{0,62}");
-	Contains("reserved field", Errs(P("{ \"name\": \"body\",", "{ \"name\": \"_qod_id\",")),
+	Contains("reserved field", Errs(P("{ \"name\": \"body\",", "{ \"name\": \"_qdrant_id\",")),
 	         "collections[0].fields[5].name: must match [a-z][a-z0-9_]{0,62}");
 
 	auto archive_main = kArchive;
@@ -449,7 +449,7 @@ int main(int argc, char **argv) {
 	       Errs(Patch(Patch(Patch(P2("\"filtered_retrieval\"", "1"), "\"QDRANT_API_KEY\"", "\"k\""), "\"generation\": 1",
 	                        "\"generation\": 0"),
 	                  "https://qdrant.internal:6333", "https://other.internal:6333")),
-	       "endpoint: is not in the deployment allowlist (QOD_QDRANT_ALLOWED_ENDPOINTS) | "
+	       "endpoint: is not in the deployment allowlist (DUCKDB_QDRANT_ALLOWED_ENDPOINTS) | "
 	       "apiKeySecret: must match [A-Z][A-Z0-9_]{0,63} | guarantee: must be a string | "
 	       "collections[0].generation: must be an integer in 1..9223372036854775807");
 

@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 //! What one ATTACH established: the validated config, the key read from the SECRET, the allowlist
 //! snapshot and the digest of the CONFIG text (the seal's source generation).
@@ -32,14 +32,14 @@ struct QdrantSource {
 	SourceConfig config;
 	EndpointAllowlist allowlist;
 	//! The tenant's enabled request fields (the ATTACH's REQUEST_FIELDS, none when absent): the paths a raw
-	//! qod_search(request := ...) may pass to Qdrant unchecked.
+	//! qdrant_search(request := ...) may pass to Qdrant unchecked.
 	std::vector<std::string> request_fields;
 
 	RemoteTarget Target() const;
 };
 
 //! One registered collection: `<alias>.<schema>.<table>`, the declared fields as columns in order, the
-//! virtual columns _qod_id and _qod_score. Its scan is the scroll (lower/scroll_scan.hpp).
+//! virtual columns _qdrant_id and _qdrant_score. Its scan is the scroll (lower/scroll_scan.hpp).
 class QdrantTableEntry : public duckdb::TableCatalogEntry {
 public:
 	QdrantTableEntry(duckdb::Catalog &catalog, duckdb::SchemaCatalogEntry &schema, duckdb::CreateTableInfo &info,
@@ -166,4 +166,4 @@ private:
 	duckdb::reference_map_t<duckdb::Transaction, duckdb::unique_ptr<duckdb::Transaction>> transactions_;
 };
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

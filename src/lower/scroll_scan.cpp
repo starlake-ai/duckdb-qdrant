@@ -8,7 +8,7 @@
 
 #include <algorithm>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 using namespace duckdb;
 
 namespace {
@@ -90,7 +90,7 @@ void ScrollExecute(ClientContext &context, TableFunctionInput &input, DataChunk 
 } // namespace
 
 TableFunction ScrollFunction() {
-	TableFunction function(Identifier("qod_search_scan"), duckdb::vector<LogicalType>(), ScrollExecute, nullptr,
+	TableFunction function(Identifier("qdrant_scan"), duckdb::vector<LogicalType>(), ScrollExecute, nullptr,
 	                       ScrollInit);
 	function.get_table_entry = TableEntryOf;
 	function.get_virtual_columns = VirtualColumnsOf;
@@ -106,4 +106,4 @@ unique_ptr<FunctionData> MakeScrollBindData(QdrantTableEntry &table, ClientConte
 	return std::move(data);
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

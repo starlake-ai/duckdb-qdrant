@@ -6,7 +6,7 @@
 #include "errors.hpp"
 #include "node_hooks.hpp"
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 using namespace duckdb;
 
 namespace {
@@ -20,8 +20,8 @@ struct SettingSpec {
 };
 
 const SettingSpec kSettings[] = {
-    {"search_default_k", "k of qod_search when the call gives none", &SearchLimits::default_k, 1, 100000},
-    {"search_max_k", "Largest k qod_search accepts", &SearchLimits::max_k, 1, 100000},
+    {"search_default_k", "k of qdrant_search when the call gives none", &SearchLimits::default_k, 1, 100000},
+    {"search_max_k", "Largest k qdrant_search accepts", &SearchLimits::max_k, 1, 100000},
     {"search_max_request_bytes", "Largest remote request body, in bytes", &SearchLimits::max_request_bytes, 1024,
      INT64_C(67108864)},
     {"search_max_filter_nodes", "Most filter nodes after combining P and U", &SearchLimits::max_filter_nodes, 1,
@@ -38,7 +38,7 @@ const SettingSpec kSettings[] = {
      &SearchLimits::max_query_text_bytes, 1, 262144},
     {"search_max_prefetch_k", "Largest prefetch_k of a fused search", &SearchLimits::max_prefetch_k, 1, 100000},
     {"search_max_fusion_branches", "Most branches one fused search combines", &SearchLimits::max_fusion_branches, 2, 16},
-    {"search_max_request_text_bytes", "Largest qod_search request text, in UTF-8 bytes",
+    {"search_max_request_text_bytes", "Largest qdrant_search request text, in UTF-8 bytes",
      &SearchLimits::max_request_text_bytes, 2, INT64_C(16777216)},
     {"search_max_prefetch_depth", "Most nested prefetch levels of a raw request", &SearchLimits::max_prefetch_depth, 1, 8},
     {"search_max_hnsw_ef", "Largest params.hnsw_ef of a raw request", &SearchLimits::max_hnsw_ef, 1, 100000},
@@ -106,4 +106,4 @@ SearchLimits ReadLimits(ClientContext &context) {
 	return limits;
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

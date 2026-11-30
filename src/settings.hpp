@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 //! The node limits of spec section 6 (contract section 3 names and defaults).
 struct SearchLimits {
@@ -16,11 +16,11 @@ struct SearchLimits {
 	int64_t max_response_bytes = 16777216;
 	int64_t scan_budget_points = 1000000;
 	int64_t max_concurrent_requests = 16;
-	//! Slice 2 (cross-plan contract section 2): qod_bm25 text, qod_rrf prefetch_k and branch count.
+	//! Slice 2 (cross-plan contract section 2): qdrant_bm25 text, qdrant_rrf prefetch_k and branch count.
 	int64_t max_query_text_bytes = 4096;
 	int64_t max_prefetch_k = 1000;
 	int64_t max_fusion_branches = 4;
-	//! Raw requests (qod_search(request := ...), lower/request_guard.hpp).
+	//! Raw requests (qdrant_search(request := ...), lower/request_guard.hpp).
 	int64_t max_request_text_bytes = 65536;
 	int64_t max_prefetch_depth = 2;
 	int64_t max_hnsw_ef = 512;
@@ -38,4 +38,4 @@ SearchLimits ReadLimits(duckdb::ClientContext &context);
 //! Whether `context` serves a tenant: quack opened it and installed a session (core's kQuackSessionKey).
 bool IsTenantConnection(duckdb::ClientContext &context);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

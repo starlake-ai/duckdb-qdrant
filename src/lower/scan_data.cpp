@@ -8,7 +8,7 @@
 #include "lower/lowering.hpp"
 #include "settings.hpp"
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 using namespace duckdb;
 
 const char *const kSchemaMismatch = "the search source returned data that does not match the registered schema";
@@ -264,4 +264,4 @@ void EmitBuffered(ScanState &state, const CollectionSpec &spec, DataChunk &outpu
 	}
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

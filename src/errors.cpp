@@ -9,7 +9,7 @@
 #include <unistd.h>
 #endif
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 const char *CodeName(SearchCode code) {
 	switch (code) {
@@ -72,7 +72,7 @@ std::string DetailLine(const std::string &source_id, SearchCode code, const std:
 			c = ' ';
 		}
 	}
-	return "[qod_qdrant] source=" + source_id + " code=" + CodeName(code) + " detail=" + one_line;
+	return "[qdrant] source=" + source_id + " code=" + CodeName(code) + " detail=" + one_line;
 }
 
 void LogDetail(const std::string &source_id, SearchCode code, const std::string &detail, const std::string &secret) {
@@ -101,4 +101,4 @@ void Fail(const std::string &source_id, SearchCode code, const std::string &tena
 	Raise(code, tenant_text);
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

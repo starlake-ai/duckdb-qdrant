@@ -1,5 +1,5 @@
 // cpp-httplib v0.64.0, over OpenSSL for https and plain for http. One client per request, no keep-alive, no
-// redirects; for https certificate and hostname verification always on, through QOD_QDRANT_PROXY's CONNECT
+// redirects; for https certificate and hostname verification always on, through DUCKDB_QDRANT_PROXY's CONNECT
 // tunnel too. The request runs on a worker thread, so the caller returns at the
 // deadline or on cancellation, in every phase, while the socket is closed (ClientImpl::stop, both schemes) and what
 // arrives is discarded.
@@ -23,7 +23,7 @@
 #include <system_error>
 #include <thread>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 namespace {
 
@@ -215,7 +215,7 @@ public:
 			ssl->enable_server_certificate_verification(true);
 			ssl->enable_server_hostname_verification(true);
 			// Never OpenSSL's compiled-in default directory (it differs between the manylinux build container
-			// and the runtime image): the first known system bundle, plus QOD_QDRANT_CA_FILE, both read with the
+			// and the runtime image): the first known system bundle, plus DUCKDB_QDRANT_CA_FILE, both read with the
 			// C++ library, so DuckDB's file system (enable_external_access) is never involved. Loaded separately,
 			// so a bad block in one source cannot drop the certificates of the other.
 			ssl->enable_system_ca(false);
@@ -229,7 +229,7 @@ public:
 			}
 			if (!trusted) {
 				result.failure = Failure::Tls;
-				result.detail = "no CA certificate: no system bundle found and QOD_QDRANT_CA_FILE unset or unreadable";
+				result.detail = "no CA certificate: no system bundle found and DUCKDB_QDRANT_CA_FILE unset or unreadable";
 				return result;
 			}
 		} else {
@@ -393,4 +393,4 @@ std::unique_ptr<Transport> MakeHttpTransport(const std::string &endpoint, const 
 	return std::unique_ptr<Transport>(new HttpTransport(tls, host, port, base_path, api_key, ca_file, proxy));
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

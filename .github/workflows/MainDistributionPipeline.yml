@@ -17,6 +17,6 @@ jobs:
     with:
       duckdb_version: v2.0.1
       ci_tools_version: v2.0-cyanoptera
-      extension_name: qod_qdrant
+      extension_name: qdrant
       exclude_archs: 'wasm_mvp;wasm_eh;wasm_threads;windows_amd64_mingw'
       opt_in_archs: 'windows_arm64'

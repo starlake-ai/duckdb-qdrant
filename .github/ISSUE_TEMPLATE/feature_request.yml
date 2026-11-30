@@ -1,5 +1,5 @@
 name: Feature request
-description: Something you'd like to do from SQL that qod_qdrant doesn't support yet.
+description: Something you'd like to do from SQL that the extension doesn't support yet.
 labels: ["enhancement"]
 body:
   - type: textarea

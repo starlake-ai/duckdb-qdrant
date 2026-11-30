@@ -11,7 +11,7 @@
 
 #include <cstdlib>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 using namespace duckdb;
 
 void QdrantExtension::Load(ExtensionLoader &loader) {
@@ -36,8 +36,8 @@ void QdrantExtension::Load(ExtensionLoader &loader) {
 	RegisterSearchFunctions(loader);
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant
 
-extern "C" int32_t duckdb_extension_qod_qdrant_describe(duckdb_extension_descriptor *descriptor) {
-	return duckdb::StaticExtensionDescriber<qod_qdrant::QdrantExtension>::Describe(descriptor);
+extern "C" int32_t duckdb_extension_qdrant_describe(duckdb_extension_descriptor *descriptor) {
+	return duckdb::StaticExtensionDescriber<duckdb_qdrant::QdrantExtension>::Describe(descriptor);
 }

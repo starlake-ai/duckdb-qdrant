@@ -12,7 +12,7 @@
 
 #include <algorithm>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 using namespace duckdb;
 
 namespace {
@@ -237,4 +237,4 @@ void QdrantTransactionManager::Remove(Transaction &transaction) {
 	}
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

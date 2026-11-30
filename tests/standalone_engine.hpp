@@ -1,4 +1,4 @@
-// A DuckDB with the qod_qdrant extension loaded on the standalone host, as a DuckDB user loads it: no row or
+// A DuckDB with the qdrant extension loaded on the standalone host, as a DuckDB user loads it: no row or
 // column policies, so only filter_sql filters, and the one connection is the data's owner. Pair it with
 // fake_transport.hpp to script Qdrant's answers and read the requests sent.
 #pragma once
@@ -11,7 +11,7 @@
 #include <memory>
 #include <string>
 
-namespace qod_qdrant_test {
+namespace duckdb_qdrant_test {
 
 //! The rows of `sql` as `a|b,c|d`, or "ERROR: <message>".
 inline std::string RunSql(duckdb::Connection &con, const std::string &sql) {
@@ -35,15 +35,15 @@ inline std::string RunSql(duckdb::Connection &con, const std::string &sql) {
 
 class Engine {
 public:
-	//! `allowlist` is QOD_QDRANT_ALLOWED_ENDPOINTS as the extension reads it at load; empty leaves it open.
+	//! `allowlist` is DUCKDB_QDRANT_ALLOWED_ENDPOINTS as the extension reads it at load; empty leaves it open.
 	explicit Engine(const std::string &allowlist = "https://qdrant.internal:6333") {
 		if (allowlist.empty()) {
-			unsetenv("QOD_QDRANT_ALLOWED_ENDPOINTS");
+			unsetenv("DUCKDB_QDRANT_ALLOWED_ENDPOINTS");
 		} else {
-			setenv("QOD_QDRANT_ALLOWED_ENDPOINTS", allowlist.c_str(), 1);
+			setenv("DUCKDB_QDRANT_ALLOWED_ENDPOINTS", allowlist.c_str(), 1);
 		}
 		db = std::make_unique<duckdb::DuckDB>(nullptr);
-		db->LoadStaticExtension<qod_qdrant::QdrantExtension>();
+		db->LoadStaticExtension<duckdb_qdrant::QdrantExtension>();
 		con = std::make_unique<duckdb::Connection>(*db);
 	}
 
@@ -67,4 +67,4 @@ public:
 	std::unique_ptr<duckdb::Connection> con;
 };
 
-} // namespace qod_qdrant_test
+} // namespace duckdb_qdrant_test

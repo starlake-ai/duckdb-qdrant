@@ -12,7 +12,7 @@
 #include "lower/scroll_scan.hpp"
 #include "standalone_engine.hpp"
 
-using namespace qod_qdrant_test;
+using namespace duckdb_qdrant_test;
 
 namespace {
 const std::string kPoint1 =
@@ -46,7 +46,7 @@ int main(int argc, char **argv) {
 	Contains("bad source id", e.Attach("a4", config, ", READ_ONLY", "qdrant:bad id!"), "search_config_invalid: ");
 	auto foreign = Patch(config, "https://qdrant.internal:6333", "https://other.internal:6333");
 	Contains("endpoint outside the allowlist", e.Attach("a5", foreign),
-	         "endpoint: is not in the deployment allowlist (QOD_QDRANT_ALLOWED_ENDPOINTS)");
+	         "endpoint: is not in the deployment allowlist (DUCKDB_QDRANT_ALLOWED_ENDPOINTS)");
 	Contains("config errors", e.Attach("a6", Patch(config, "\"generation\":1", "\"generation\":0")),
 	         "collections[0].generation: must be an integer in 1..9223372036854775807");
 	Contains("missing secret",
@@ -82,8 +82,8 @@ int main(int argc, char **argv) {
 	Expect("read-only refusal names no backend", RunSql(user, "DELETE FROM search_docs.main.contracts"),
 	       "ERROR: Invalid Input Error: search_query_unsupported: this catalog is read-only");
 	auto plan = RunSql(user, "EXPLAIN SELECT document_id FROM search_docs.main.contracts");
-	Contains("scan operator name", plan, "QOD_SEARCH_SCAN", "QDRANT");
-	Contains("scan operator title", plan, "Qod Search Scan", "Qdrant");
+	Contains("scan operator name", plan, "QDRANT_SCAN", "qdrant.internal");
+	Contains("scan operator title", plan, "Qdrant Scan", "qdrant.internal");
 	Expect("the path shown never holds the endpoint",
 	       RunSql(user, "SELECT path, readonly FROM duckdb_databases() WHERE database_name = 'search_docs'"),
 	       "qdrant:fs-qdrant-1|true");
@@ -95,7 +95,7 @@ int main(int argc, char **argv) {
 		Expect("empty allowlist at load is open", open.Attach("search_docs", foreign), "");
 		Engine closed("qdrant:6333");
 		Contains("malformed allowlist at load refuses", closed.Attach("search_docs", config),
-		         "endpoint: is not in the deployment allowlist (QOD_QDRANT_ALLOWED_ENDPOINTS)");
+		         "endpoint: is not in the deployment allowlist (DUCKDB_QDRANT_ALLOWED_ENDPOINTS)");
 		Expect("allowlist snapshot survives an env change", e.Attach("a8", config), "");
 		Expect("detach", RunSql(user, "DETACH a8"), "");
 	}
@@ -110,20 +110,20 @@ int main(int argc, char **argv) {
 		    context, duckdb::QualifiedName(duckdb::Identifier("search_docs"), duckdb::Identifier("main"),
 		                                   duckdb::Identifier("contracts")),
 		    duckdb::OnEntryNotFound::RETURN_NULL);
-		auto table = entry ? dynamic_cast<qod_qdrant::QdrantTableEntry *>(entry.get()) : nullptr;
+		auto table = entry ? dynamic_cast<duckdb_qdrant::QdrantTableEntry *>(entry.get()) : nullptr;
 		ExpectTrue("the table entry is a qdrant table", table != nullptr);
 		if (table) {
-			auto bind = qod_qdrant::MakeScrollBindData(*table, context);
-			auto function = qod_qdrant::ScrollFunction();
+			auto bind = duckdb_qdrant::MakeScrollBindData(*table, context);
+			auto function = duckdb_qdrant::ScrollFunction();
 			duckdb::vector<duckdb::idx_t> no_projection;
-			duckdb::TableFunctionInitInput bad(bind.get(), duckdb::vector<duckdb::column_t> {1, qod_qdrant::IdColumn(), 6},
+			duckdb::TableFunctionInitInput bad(bind.get(), duckdb::vector<duckdb::column_t> {1, duckdb_qdrant::IdColumn(), 6},
 			                                   no_projection, nullptr);
 			Contains("unknown column id refused at init", ErrorOf([&] { function.init_global(context, bad); }),
 			         "search_query_unsupported: ");
 			ExpectTrue("the extension seals the scan at bind",
-			           dynamic_cast<qod_qdrant::QdrantScanData &>(*bind).IsSealed());
+			           dynamic_cast<duckdb_qdrant::QdrantScanData &>(*bind).IsSealed());
 			duckdb::TableFunctionInitInput good(bind.get(),
-			                                    duckdb::vector<duckdb::column_t> {1, qod_qdrant::ScoreColumn()},
+			                                    duckdb::vector<duckdb::column_t> {1, duckdb_qdrant::ScoreColumn()},
 			                                    no_projection, nullptr);
 			Expect("known column ids initialize (no I/O at init)", ErrorOf([&] { function.init_global(context, good); }),
 			       "no error");
@@ -136,21 +136,21 @@ int main(int argc, char **argv) {
 			         "search_query_unsupported: ");
 
 			// A bind data nothing sealed never runs.
-			qod_qdrant::QdrantScanData unsealed(*table, false);
+			duckdb_qdrant::QdrantScanData unsealed(*table, false);
 			duckdb::TableFunctionInitInput unsealed_input(&unsealed, duckdb::vector<duckdb::column_t> {1}, no_projection,
 			                                              nullptr);
 			Contains("unsealed scan refused at init", ErrorOf([&] { function.init_global(context, unsealed_input); }),
-			         "qod_qdrant: this scan was not sealed");
+			         "qdrant: this scan was not sealed");
 
 			// The execution recheck (search_policy_changed): what was sealed must be what was accepted, the seal
 			// must still match the filter, and the live table entry must still have the sealed config digest,
 			// generation and schema version. `reseal` recomputes the seal after the change.
 			auto &spec = table->Spec();
-			auto match = qod_qdrant::FilterExpr::Match(size_t(spec.FieldIndex("tenant_id")),
-			                                           qod_qdrant::FieldValue {qod_qdrant::FieldType::Varchar, "acme"});
-			auto init_with = [&](bool reseal, const std::function<void(qod_qdrant::QdrantScanData &)> &tamper) {
-				auto made = qod_qdrant::MakeScrollBindData(*table, context);
-				auto &data = dynamic_cast<qod_qdrant::QdrantScanData &>(*made);
+			auto match = duckdb_qdrant::FilterExpr::Match(size_t(spec.FieldIndex("tenant_id")),
+			                                           duckdb_qdrant::FieldValue {duckdb_qdrant::FieldType::Varchar, "acme"});
+			auto init_with = [&](bool reseal, const std::function<void(duckdb_qdrant::QdrantScanData &)> &tamper) {
+				auto made = duckdb_qdrant::MakeScrollBindData(*table, context);
+				auto &data = dynamic_cast<duckdb_qdrant::QdrantScanData &>(*made);
 				tamper(data);
 				if (reseal) {
 					data.seal = data.ComputeSeal();
@@ -159,36 +159,36 @@ int main(int argc, char **argv) {
 				                                     nullptr);
 				return ErrorOf([&] { function.init_global(context, input); });
 			};
-			auto none = [](qod_qdrant::QdrantScanData &) {};
+			auto none = [](duckdb_qdrant::QdrantScanData &) {};
 			Expect("an untouched seal initializes", init_with(false, none), "no error");
 			Expect("a recomputed seal of the same scan initializes", init_with(true, none), "no error");
 			Contains("filter changed after the seal",
-			         init_with(false, [&](qod_qdrant::QdrantScanData &d) { d.remote_filter = match; }),
+			         init_with(false, [&](duckdb_qdrant::QdrantScanData &d) { d.remote_filter = match; }),
 			         "search_policy_changed: ");
 			Contains("the accepted digest is not the sealed one",
-			         init_with(true, [](qod_qdrant::QdrantScanData &d) { d.accepted_digest = std::string(64, '0'); }),
+			         init_with(true, [](duckdb_qdrant::QdrantScanData &d) { d.accepted_digest = std::string(64, '0'); }),
 			         "search_policy_changed: ");
-			Contains("not accepted", init_with(false, [](qod_qdrant::QdrantScanData &d) { d.accepted = false; }),
+			Contains("not accepted", init_with(false, [](duckdb_qdrant::QdrantScanData &d) { d.accepted = false; }),
 			         "search_policy_changed: ");
 			Contains("generation mismatch with the live entry",
-			         init_with(true, [](qod_qdrant::QdrantScanData &d) { ++d.sealed_generation; }), "search_policy_changed: ");
+			         init_with(true, [](duckdb_qdrant::QdrantScanData &d) { ++d.sealed_generation; }), "search_policy_changed: ");
 			Contains("schema version mismatch with the live entry",
-			         init_with(true, [](qod_qdrant::QdrantScanData &d) { ++d.sealed_schema_version; }),
+			         init_with(true, [](duckdb_qdrant::QdrantScanData &d) { ++d.sealed_schema_version; }),
 			         "search_policy_changed: ");
 			Contains("config digest mismatch with the live entry",
-			         init_with(true, [](qod_qdrant::QdrantScanData &d) { d.sealed_config_digest = "other"; }),
+			         init_with(true, [](duckdb_qdrant::QdrantScanData &d) { d.sealed_config_digest = "other"; }),
 			         "search_policy_changed: ");
 			Contains("guarantee mismatch with the live entry",
-			         init_with(true, [](qod_qdrant::QdrantScanData &d) { d.sealed_guarantee = "filtered_retrieval"; }),
+			         init_with(true, [](duckdb_qdrant::QdrantScanData &d) { d.sealed_guarantee = "filtered_retrieval"; }),
 			         "search_policy_changed: ");
 			Contains("the seal covers the guarantee",
-			         init_with(false, [](qod_qdrant::QdrantScanData &d) { d.sealed_guarantee = "filtered_retrieval"; }),
+			         init_with(false, [](duckdb_qdrant::QdrantScanData &d) { d.sealed_guarantee = "filtered_retrieval"; }),
 			         "search_policy_changed: ");
 			Contains("the seal covers the corpus",
-			         init_with(false, [&](qod_qdrant::QdrantScanData &d) { d.corpus_filter = match; }),
+			         init_with(false, [&](duckdb_qdrant::QdrantScanData &d) { d.corpus_filter = match; }),
 			         "search_policy_changed: ");
-			Contains("the seal covers the query", init_with(false, [](qod_qdrant::QdrantScanData &d) {
-				         d.query.mode = qod_qdrant::SearchQuery::Mode::Keyword;
+			Contains("the seal covers the query", init_with(false, [](duckdb_qdrant::QdrantScanData &d) {
+				         d.query.mode = duckdb_qdrant::SearchQuery::Mode::Keyword;
 			         }),
 			         "search_policy_changed: ");
 		}
@@ -206,7 +206,7 @@ int main(int argc, char **argv) {
 	Backend().Reset();
 	Backend().replies = {Reply(200, Page(kPoint1 + "," + kPoint2))};
 	Expect("scan rows and virtual columns",
-	       RunSql(user, "SELECT document_id, _qod_id, _qod_score FROM search_docs.main.contracts ORDER BY document_id"),
+	       RunSql(user, "SELECT document_id, _qdrant_id, _qdrant_score FROM search_docs.main.contracts ORDER BY document_id"),
 	       "d1|1|NULL,d2|2|NULL");
 	Expect("no filter, projected fields only", Body(0),
 	       "{\"limit\":256,\"with_payload\":{\"include\":[\"document_id\"]},\"with_vector\":false}");
@@ -240,7 +240,7 @@ int main(int argc, char **argv) {
 	Backend().Reset();
 	Backend().replies = {Reply(200, Page(kTitled))};
 	Expect("two same-type fields",
-	       RunSql(user, "SELECT _qod_id, status, title, document_id FROM search_docs.main.contracts"), "5|active|T5|d5");
+	       RunSql(user, "SELECT _qdrant_id, status, title, document_id FROM search_docs.main.contracts"), "5|active|T5|d5");
 	Contains("decoded fields are the requested ones", Body(0), "\"include\":[\"document_id\",\"title\",\"status\"]");
 
 	Backend().Reset();

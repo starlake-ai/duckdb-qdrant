@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The HTTP(S) transport against local stubs: verified certificate, api-key header, redirect refused,
 # response budget, deadline, untrusted certificate, hostname mismatch (IP and DNS name), IP SAN, closed
-# port, cancellation and deadline while waiting for a response or for the TLS handshake, QOD_QDRANT_CA_FILE,
-# plain HTTP under a base path, through a forward proxy (QOD_QDRANT_PROXY: CONNECT for https, absolute form for
+# port, cancellation and deadline while waiting for a response or for the TLS handshake, DUCKDB_QDRANT_CA_FILE,
+# plain HTTP under a base path, through a forward proxy (DUCKDB_QDRANT_PROXY: CONNECT for https, absolute form for
 # http, a refusal, a credential request, credentials accepted and refused, a proxy down, an invalid setting),
 # every lease released. The CA and the server certificates are generated here, per run.
 # usage: https_transport_test.sh <tests dir> <build dir>

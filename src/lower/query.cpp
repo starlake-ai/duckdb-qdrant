@@ -4,10 +4,10 @@
 
 #include <cmath>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 using namespace duckdb;
 
-const char *const kQueryShape = "query must be qod_dense, qod_bm25 or qod_rrf";
+const char *const kQueryShape = "query must be qdrant_dense, qdrant_bm25 or qdrant_rrf";
 
 namespace {
 
@@ -71,7 +71,7 @@ void RrfExecute(DataChunk &args, ExpressionState &, Vector &result) {
 				branches.push_back(Value(QueryBranchType()));
 				continue;
 			}
-			// The first four fields: a nested qod_rrf keeps its kind, so qod_search refuses it by name.
+			// The first four fields: a nested qdrant_rrf keeps its kind, so qdrant_search refuses it by name.
 			auto &fields = StructValue::GetChildren(element);
 			child_list_t<Value> branch;
 			branch.emplace_back(Identifier("kind"), fields[0]);
@@ -93,12 +93,12 @@ void RequireConstantName(BindScalarFunctionInput &input, const char *function) {
 }
 
 unique_ptr<FunctionData> DenseBind(BindScalarFunctionInput &input) {
-	RequireConstantName(input, "qod_dense");
+	RequireConstantName(input, "qdrant_dense");
 	return nullptr;
 }
 
 unique_ptr<FunctionData> Bm25Bind(BindScalarFunctionInput &input) {
-	RequireConstantName(input, "qod_bm25");
+	RequireConstantName(input, "qdrant_bm25");
 	return nullptr;
 }
 
@@ -149,13 +149,13 @@ std::vector<float> CheckedVector(const Value &list, const VectorSpec &spec) {
 }
 
 ScalarFunction DenseFunction() {
-	return ScalarFunction(Identifier("qod_dense"),
+	return ScalarFunction(Identifier("qdrant_dense"),
 	                      duckdb::vector<LogicalType> {LogicalType::VARCHAR, LogicalType::LIST(LogicalType::FLOAT)},
 	                      QueryType(), DenseExecute, DenseBind);
 }
 
 ScalarFunction Bm25Function() {
-	return ScalarFunction(Identifier("qod_bm25"), duckdb::vector<LogicalType> {LogicalType::VARCHAR, LogicalType::VARCHAR},
+	return ScalarFunction(Identifier("qdrant_bm25"), duckdb::vector<LogicalType> {LogicalType::VARCHAR, LogicalType::VARCHAR},
 	                      QueryType(), Bm25Execute, Bm25Bind);
 }
 
@@ -164,11 +164,11 @@ ScalarFunction RrfFunction() {
 	signature.AddParameter(LogicalType::LIST(QueryType()));
 	signature.AddKeywordOnly(Identifier("prefetch_k"), LogicalType::BIGINT, Value(LogicalType::BIGINT));
 	signature.SetReturnType(QueryType());
-	ScalarFunction function(Identifier("qod_rrf"), std::move(signature), RrfExecute);
+	ScalarFunction function(Identifier("qdrant_rrf"), std::move(signature), RrfExecute);
 	// DuckDB folds a call with a constant NULL argument to NULL under the default null handling, and the
 	// omitted prefetch_k is exactly that: the function handles NULLs itself.
 	function.SetNullHandling(FunctionNullHandling::SPECIAL_HANDLING);
 	return function;
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

@@ -11,7 +11,7 @@
 #include <set>
 #include <string>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 //! Where a remote read goes: the attached source's id (privileged log key), endpoint and key, and the
 //! deployment allowlist snapshot (open, or exact endpoints) the endpoint is rechecked against before every request.
@@ -44,4 +44,4 @@ private:
 std::string RemotePost(duckdb::ClientContext &context, const RemoteTarget &target, const SearchLimits &limits,
                        const std::string &path, const std::string &body, bool may_retry);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

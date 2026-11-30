@@ -11,8 +11,8 @@
 #include "lower/filter_expr.hpp"
 #include "lower/lowering.hpp"
 
-using namespace qod_qdrant;
-using namespace qod_qdrant_test;
+using namespace duckdb_qdrant;
+using namespace duckdb_qdrant_test;
 using namespace duckdb;
 
 namespace {

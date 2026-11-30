@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 //! A JSON value as ParseJson reads it. Objects keep their members in document order. A number with no
 //! fraction and no exponent is an Int, any other number a Decimal; both keep their literal text, so a
@@ -85,4 +85,4 @@ std::string ShownKey(const std::string &key);
 //! \n \r \t or a lowercase \u00xx); everything else, ' and non-ASCII included, is written as itself.
 std::string WriteJson(const JsonNode &value);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

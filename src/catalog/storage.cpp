@@ -11,7 +11,7 @@
 #include "errors.hpp"
 #include "lower/request_guard.hpp"
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 using namespace duckdb;
 
 bool IsSourceId(const std::string &id) {
@@ -121,4 +121,4 @@ void RegisterStorage(DBConfig &config, EndpointAllowlist allowlist) {
 	StorageExtension::Register(config, "qdrant", std::move(extension));
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

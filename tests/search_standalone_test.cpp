@@ -1,4 +1,4 @@
-// qod_search on the standalone host: bind without I/O, exact lowering of filter_sql alone before the remote
+// qdrant_search on the standalone host: bind without I/O, exact lowering of filter_sql alone before the remote
 // top-k, k and default k, vector validation, virtual columns, local recheck of every hit, outer WHERE applied
 // after k, prepared statements and rebinds, refusals and transport failures, and the seal checked at init.
 #include "catalog/catalog.hpp"
@@ -10,7 +10,7 @@
 #include "lower/search.hpp"
 #include "standalone_engine.hpp"
 
-using namespace qod_qdrant_test;
+using namespace duckdb_qdrant_test;
 
 namespace {
 std::string Vector(size_t n, const std::string &value = "0.5") {
@@ -21,9 +21,9 @@ std::string Vector(size_t n, const std::string &value = "0.5") {
 	return out + "]::FLOAT[]";
 }
 
-std::string Search(const std::string &args, const std::string &select = "document_id, _qod_score",
-                   const std::string &tail = "ORDER BY _qod_score DESC") {
-	return "SELECT " + select + " FROM qod_search('search_docs.main.contracts', " + args + ") " + tail;
+std::string Search(const std::string &args, const std::string &select = "document_id, _qdrant_score",
+                   const std::string &tail = "ORDER BY _qdrant_score DESC") {
+	return "SELECT " + select + " FROM qdrant_search('search_docs.main.contracts', " + args + ") " + tail;
 }
 
 //! A hand-spelled query value of the current shape: kind, vector name and vector given, the other fields NULL.
@@ -55,22 +55,22 @@ int main(int argc, char **argv) {
 	auto config = ReadFile(fixtures + "sample_canonical.json");
 	Expect("attach", e.Attach("search_docs", config), "");
 
-	auto dense = "query => qod_dense('text_dense', " + Vector(768) + ")";
+	auto dense = "query => qdrant_dense('text_dense', " + Vector(768) + ")";
 	{
 		// Bind, post_bind and pre_optimize do no remote I/O: a prepared or explained search sends nothing.
 		Backend().Reset();
 		auto prepared = user.Prepare(Search(dense + ", k => 2"));
 		ExpectTrue("prepare a search", !prepared->HasError());
-		Contains("explain a search", RunSql(user, "EXPLAIN " + Search(dense + ", k => 2")), "QOD_SEARCH");
+		Contains("explain a search", RunSql(user, "EXPLAIN " + Search(dense + ", k => 2")), "QDRANT_SEARCH");
 		Expect("no request before execution", std::to_string(Backend().CallCount()), "0");
 	}
-	Expect("qod_dense type", RunSql(user, "SELECT typeof(qod_dense('v', [1.5]::FLOAT[]))"),
+	Expect("qdrant_dense type", RunSql(user, "SELECT typeof(qdrant_dense('v', [1.5]::FLOAT[]))"),
 	       "STRUCT(kind VARCHAR, vector_name VARCHAR, vector FLOAT[], \"text\" VARCHAR, prefetch_k BIGINT, "
 	       "branches STRUCT(kind VARCHAR, vector_name VARCHAR, vector FLOAT[], \"text\" VARCHAR)[])");
-	Expect("qod_dense value", RunSql(user, "SELECT qod_dense('v', [1.5]::FLOAT[])"),
+	Expect("qdrant_dense value", RunSql(user, "SELECT qdrant_dense('v', [1.5]::FLOAT[])"),
 	       "{'kind': dense, 'vector_name': v, 'vector': [1.5], 'text': NULL, 'prefetch_k': NULL, 'branches': NULL}");
-	Contains("qod_dense needs a constant vector name",
-	         RunSql(user, "SELECT qod_dense(s, [1.5]::FLOAT[]) FROM (VALUES ('v')) t(s)"), "search_query_unsupported: ");
+	Contains("qdrant_dense needs a constant vector name",
+	         RunSql(user, "SELECT qdrant_dense(s, [1.5]::FLOAT[]) FROM (VALUES ('v')) t(s)"), "search_query_unsupported: ");
 	Backend().Reset();
 	Backend().replies = {Reply(200, Hits(kHit1 + "," + kHit2))};
 	Expect("search rows", RunSql(user, Search(dense + ", filter_sql => 'status = ''active''', k => 2")), "d1|1.0,d2|0.5");
@@ -103,8 +103,8 @@ int main(int argc, char **argv) {
 
 	Backend().Reset();
 	Backend().replies = {Reply(200, Hits(kHit1 + "," + kHit2))};
-	Expect("virtual columns: _qod_id and the point's score",
-	       RunSql(user, Search(dense + ", k => 2", "_qod_id, document_id, _qod_score", "ORDER BY 1")), "1|d1|1.0,2|d2|0.5");
+	Expect("virtual columns: _qdrant_id and the point's score",
+	       RunSql(user, Search(dense + ", k => 2", "_qdrant_id, document_id, _qdrant_score", "ORDER BY 1")), "1|d1|1.0,2|d2|0.5");
 	Backend().Reset();
 	Backend().replies = {Reply(200, Hits(kHit1))};
 	Expect("parameter names match as DuckDB matches them",
@@ -148,7 +148,7 @@ int main(int argc, char **argv) {
 	Backend().replies = {Reply(200, Hits(kHit1))};
 	Expect("two-field filter_sql search",
 	       RunSql(user, Search(dense + ", filter_sql => 'document_id = ''d1'' AND status = ''active''', k => 2",
-	                           "owner_id, _qod_score", "")),
+	                           "owner_id, _qdrant_score", "")),
 	       "7|1.0");
 	Contains("each field on its own key, include in declared order", Body(0),
 	         "\"filter\":{\"must\":[{\"key\":\"document_id\",\"match\":{\"value\":\"d1\"}},{\"key\":\"status\","
@@ -184,22 +184,22 @@ int main(int argc, char **argv) {
 	         "search_schema_mismatch: ", "d3");
 
 	Backend().Reset();
-	for (auto bad : {dense + ", k => 0", dense + ", k => 1001", "query => qod_dense('text_dense', " + Vector(3) + ")",
-	                 "query => qod_dense('no_such_vector', " + Vector(768) + ")", std::string("k => 2"),
+	for (auto bad : {dense + ", k => 0", dense + ", k => 1001", "query => qdrant_dense('text_dense', " + Vector(3) + ")",
+	                 "query => qdrant_dense('no_such_vector', " + Vector(768) + ")", std::string("k => 2"),
 	                 dense + ", filter_sql => 'status LIKE ''a%'''", dense + ", filter_sql => 'secret_col = 1'",
-	                 "query => qod_dense('text_dense', " + Vector(768, "NULL") + ")"}) {
+	                 "query => qdrant_dense('text_dense', " + Vector(768, "NULL") + ")"}) {
 		Contains("refused at bind: " + bad.substr(0, 60), RunSql(user, Search(bad)), "search_query_unsupported: ");
 	}
-	Contains("not a qdrant relation", RunSql(user, "SELECT * FROM qod_search('memory.main.nope', " + dense + ")"),
+	Contains("not a qdrant relation", RunSql(user, "SELECT * FROM qdrant_search('memory.main.nope', " + dense + ")"),
 	         "search_query_unsupported: ");
 	Expect("a plain table", RunSql(user, "CREATE TABLE plain (x INTEGER)"), "");
-	Contains("a table of another catalog", RunSql(user, "SELECT * FROM qod_search('memory.main.plain', " + dense + ")"),
+	Contains("a table of another catalog", RunSql(user, "SELECT * FROM qdrant_search('memory.main.plain', " + dense + ")"),
 	         "search_query_unsupported: ");
-	Contains("a NULL relation", RunSql(user, "SELECT * FROM qod_search(NULL, " + dense + ")"), "search_query_unsupported: ");
-	for (auto bad : {"query => qod_dense('text_dense', " + Vector(767) + " || ['nan'::FLOAT])",
-	                 "query => qod_dense('text_dense', " + Vector(767) + " || ['inf'::FLOAT])",
-	                 "query => qod_dense('text_dense', " + Vector(767) + " || ['-inf'::FLOAT])",
-	                 "query => qod_dense(NULL, " + Vector(768) + ")", std::string("query => NULL"),
+	Contains("a NULL relation", RunSql(user, "SELECT * FROM qdrant_search(NULL, " + dense + ")"), "search_query_unsupported: ");
+	for (auto bad : {"query => qdrant_dense('text_dense', " + Vector(767) + " || ['nan'::FLOAT])",
+	                 "query => qdrant_dense('text_dense', " + Vector(767) + " || ['inf'::FLOAT])",
+	                 "query => qdrant_dense('text_dense', " + Vector(767) + " || ['-inf'::FLOAT])",
+	                 "query => qdrant_dense(NULL, " + Vector(768) + ")", std::string("query => NULL"),
 	                 "query => " + Spelled("'sparse'", "'text_dense'", Vector(768)),
 	                 "query => " + Spelled("NULL", "'text_dense'", Vector(768)),
 	                 "query => " + Spelled("'dense'", "'no_such_vector'", Vector(768)),
@@ -207,15 +207,15 @@ int main(int argc, char **argv) {
 		auto refusal = RunSql(user, Search(bad));
 		Contains("refused at bind: " + bad.substr(0, 60), refusal, "search_query_unsupported: ");
 		Contains("refusal names no collection: " + bad.substr(0, 40), refusal, "search_query_unsupported: ", "contracts_v3");
-		Contains("refusal names no backend: " + bad.substr(0, 40), refusal, "search_query_unsupported: ", "qdrant");
+		Contains("refusal names no backend: " + bad.substr(0, 40), refusal, "search_query_unsupported: ", "qdrant.internal");
 	}
-	for (auto bad : {std::string("query => qod_dense('text_dense', NULL::FLOAT[])"),
-	                 std::string("query => qod_dense('text_dense', []::FLOAT[])"),
+	for (auto bad : {std::string("query => qdrant_dense('text_dense', NULL::FLOAT[])"),
+	                 std::string("query => qdrant_dense('text_dense', []::FLOAT[])"),
 	                 "query => " + Spelled("'dense'", "'text_dense'", "NULL::FLOAT[]"), dense + ", k => NULL",
 	                 dense + ", k => NULL::BIGINT", dense + ", filter_sql => NULL"}) {
 		Contains("explicit NULL or empty refused: " + bad.substr(0, 60), RunSql(user, Search(bad)), "search_query_unsupported: ");
 	}
-	Contains("a name with an unbalanced quote", RunSql(user, "SELECT * FROM qod_search('\"search_docs', " + dense + ")"),
+	Contains("a name with an unbalanced quote", RunSql(user, "SELECT * FROM qdrant_search('\"search_docs', " + dense + ")"),
 	         "search_query_unsupported: ");
 	Expect("no request for any refusal", std::to_string(Backend().CallCount()), "0");
 	Expect("prepare with k as a parameter", RunSql(user, "PREPARE kp AS " + Search(dense + ", k := ?", "document_id", "")), "");
@@ -226,8 +226,8 @@ int main(int argc, char **argv) {
 	Backend().Reset();
 
 	Expect("prepare with the vector as a parameter (:= as the contract writes it)",
-	       RunSql(user, "PREPARE v AS SELECT document_id FROM qod_search('search_docs.main.contracts', "
-	                    "query := qod_dense('text_dense', ?::FLOAT[]), k := 1)"),
+	       RunSql(user, "PREPARE v AS SELECT document_id FROM qdrant_search('search_docs.main.contracts', "
+	                    "query := qdrant_dense('text_dense', ?::FLOAT[]), k := 1)"),
 	       "");
 	Backend().Reset();
 	Backend().replies = {Reply(200, Hits(kHit1))};
@@ -242,7 +242,7 @@ int main(int argc, char **argv) {
 	Backend().replies = {Reply(200, Hits(kHit1 + "," + kHit2))};
 	Contains("more hits than k", RunSql(user, Search(dense + ", k => 1")), "search_schema_mismatch: ");
 	Backend().Reset();
-	Backend().replies = {Broken(qod_qdrant::Failure::Cancelled)};
+	Backend().replies = {Broken(duckdb_qdrant::Failure::Cancelled)};
 	Contains("cancellation interrupts", RunSql(user, Search(dense + ", k => 2")), "Interrupted");
 
 	// A prepared search without parameters runs again, with the same request, at each execution.
@@ -289,14 +289,14 @@ int main(int argc, char **argv) {
 	{
 		// The datatype branch of CheckedVector: the config parser admits only float32, so a registry entry
 		// with another datatype is built directly.
-		qod_qdrant::VectorSpec spec;
+		duckdb_qdrant::VectorSpec spec;
 		spec.name = "v";
 		spec.dimensions = 2;
 		spec.datatype = "float32";
 		auto two = duckdb::Value::LIST(duckdb::LogicalType::FLOAT, {duckdb::Value::FLOAT(1), duckdb::Value::FLOAT(2)});
-		Expect("float32 vector accepted", ErrorOf([&] { qod_qdrant::CheckedVector(two, spec); }), "no error");
+		Expect("float32 vector accepted", ErrorOf([&] { duckdb_qdrant::CheckedVector(two, spec); }), "no error");
 		spec.datatype = "float16";
-		Contains("another datatype refused", ErrorOf([&] { qod_qdrant::CheckedVector(two, spec); }), "search_query_unsupported: ");
+		Contains("another datatype refused", ErrorOf([&] { duckdb_qdrant::CheckedVector(two, spec); }), "search_query_unsupported: ");
 	}
 	{
 		// The search's global init checks the column ids once, then the seal, before any I/O; a bind data
@@ -308,21 +308,21 @@ int main(int argc, char **argv) {
 		    context, duckdb::QualifiedName(duckdb::Identifier("search_docs"), duckdb::Identifier("main"),
 		                                   duckdb::Identifier("contracts")),
 		    duckdb::OnEntryNotFound::RETURN_NULL);
-		auto table = entry ? dynamic_cast<qod_qdrant::QdrantTableEntry *>(entry.get()) : nullptr;
+		auto table = entry ? dynamic_cast<duckdb_qdrant::QdrantTableEntry *>(entry.get()) : nullptr;
 		ExpectTrue("the table entry is a qdrant table", table != nullptr);
 		if (table) {
-			qod_qdrant::QdrantScanData bind(*table, true);
+			duckdb_qdrant::QdrantScanData bind(*table, true);
 			ExpectTrue("search bind data is bounded", bind.IsBounded());
-			auto function = qod_qdrant::SearchFunction();
+			auto function = duckdb_qdrant::SearchFunction();
 			duckdb::vector<duckdb::idx_t> no_projection;
 			Backend().Reset();
 			duckdb::TableFunctionInitInput bad(&bind, duckdb::vector<duckdb::column_t> {1, 6}, no_projection, nullptr);
 			Contains("unknown column id refused at init", ErrorOf([&] { function.init_global(context, bad); }),
 			         "search_query_unsupported: ");
-			duckdb::TableFunctionInitInput good(&bind, duckdb::vector<duckdb::column_t> {1, qod_qdrant::ScoreColumn()},
+			duckdb::TableFunctionInitInput good(&bind, duckdb::vector<duckdb::column_t> {1, duckdb_qdrant::ScoreColumn()},
 			                                    no_projection, nullptr);
 			Contains("known column ids reach the seal check", ErrorOf([&] { function.init_global(context, good); }),
-			         "qod_qdrant: this scan was not sealed");
+			         "qdrant: this scan was not sealed");
 			duckdb::TableFunctionData foreign_data;
 			duckdb::TableFunctionInitInput foreign_input(&foreign_data, duckdb::vector<duckdb::column_t> {1}, no_projection,
 			                                             nullptr);

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # The integration suite's Qdrant: v1.20.2 over TLS with a throwaway CA and api-key, seeded with one collection.
 #
-#   scripts/qdrant-it.sh up     start it on 127.0.0.1:$QOD_QDRANT_IT_PORT (default 16333), seed it, write
+#   scripts/qdrant-it.sh up     start it on 127.0.0.1:$DUCKDB_QDRANT_IT_PORT (default 16333), seed it, write
 #                               .cache/qdrant-it/env
 #   scripts/qdrant-it.sh down   stop it and delete .cache/qdrant-it
 #
-# .cache/qdrant-it/env exports QOD_QDRANT_IT_ENDPOINT, QOD_QDRANT_IT_KEY and QOD_QDRANT_CA_FILE for the tests
+# .cache/qdrant-it/env exports DUCKDB_QDRANT_IT_ENDPOINT, DUCKDB_QDRANT_IT_KEY and DUCKDB_QDRANT_CA_FILE for the tests
 # (test/integration, run with `source .cache/qdrant-it/env && make test_release`). Every key is generated here.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 state=.cache/qdrant-it
 name=qod-qdrant-it
 image=qdrant/qdrant:v1.20.2@sha256:d277592721d2e3b73f9b797b53cf05e6a5bb2134f6d13fdbda4ca51782afbcac
-port="${QOD_QDRANT_IT_PORT:-16333}"
+port="${DUCKDB_QDRANT_IT_PORT:-16333}"
 
 case "${1:-}" in
 up)
@@ -41,9 +41,9 @@ up)
     {\"id\":2,\"vector\":{\"dense\":[0,1],\"body_bm25\":$(doc 'invoice terms')},\"payload\":{\"title\":\"Invoice\",\"body\":\"invoice terms\",\"status\":\"active\"}},
     {\"id\":3,\"vector\":{\"dense\":[0.7,0.7],\"body_bm25\":$(doc 'renewal of the lease')},\"payload\":{\"title\":\"Lease renewal\",\"body\":\"renewal of the lease\",\"status\":\"archived\"}}]}" >/dev/null
   {
-    echo "export QOD_QDRANT_IT_ENDPOINT=$base"
-    echo "export QOD_QDRANT_IT_KEY=$key"
-    echo "export QOD_QDRANT_CA_FILE=$PWD/$state/tls/ca.pem"
+    echo "export DUCKDB_QDRANT_IT_ENDPOINT=$base"
+    echo "export DUCKDB_QDRANT_IT_KEY=$key"
+    echo "export DUCKDB_QDRANT_CA_FILE=$PWD/$state/tls/ca.pem"
   } > "$state/env"
   echo "qdrant-it: up at $base, seeded it_docs (3 points); source $state/env"
   ;;

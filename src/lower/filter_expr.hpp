@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 //! A typed payload value: what a lowered literal holds and what a decoded payload field holds.
 struct FieldValue {
@@ -62,4 +62,4 @@ JsonNode FilterJson(const FilterExpr &expr, const CollectionSpec &spec);
 //! The filter's truth on decoded values (nullopt: missing or null), with Qdrant's matching semantics.
 bool Evaluate(const FilterExpr &expr, const std::vector<std::optional<FieldValue>> &row);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

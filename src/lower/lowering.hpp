@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 //! The DuckDB type of a registered field.
 duckdb::LogicalType SqlType(FieldType type);
@@ -53,4 +53,4 @@ BoundColumns BindColumns(duckdb::ClientContext &context, duckdb::unique_ptr<duck
 //! blank string. Raises search_query_unsupported for anything it cannot lower exactly.
 FilterExpr BindFilterSql(duckdb::ClientContext &context, const std::string &sql, const CollectionSpec &spec);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

@@ -1,4 +1,4 @@
-# Contributing to qod_qdrant
+# Contributing to the qdrant DuckDB extension
 
 Thanks for taking the time. Bug reports, documentation fixes and pull requests are all welcome.
 
@@ -20,7 +20,7 @@ cd qod-qdrant
 GEN=ninja make release
 ```
 
-The extension lands in `build/release/extension/qod_qdrant/qod_qdrant.duckdb_extension`, and `./build/release/duckdb -unsigned` gives you a DuckDB that can load it.
+The extension lands in `build/release/extension/qdrant/qdrant.duckdb_extension`, and `./build/release/duckdb -unsigned` gives you a DuckDB that can load it.
 
 ## Test
 
@@ -52,4 +52,4 @@ A change in behaviour should come with a test: a sqllogictest for anything a use
 
 <!-- Maintainers: if contributions to this repository need the Starlake CLA, as QoD's do, replace this section with the CLA instructions and add the CLA check to CI. -->
 
-qod_qdrant is MIT licensed. By sending a pull request, you agree that your contribution is licensed under the same [MIT License](LICENSE).
+The extension is MIT licensed. By sending a pull request, you agree that your contribution is licensed under the same [MIT License](LICENSE).

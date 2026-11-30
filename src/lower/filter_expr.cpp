@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 bool FieldValue::operator==(const FieldValue &other) const {
 	if (type != other.type) {
@@ -222,4 +222,4 @@ bool Evaluate(const FilterExpr &expr, const std::vector<std::optional<FieldValue
 	return false;
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

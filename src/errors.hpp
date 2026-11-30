@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 //! The stable codes of contract section 3. Every connector error's raw message starts with the code and ": ".
 enum class SearchCode {
@@ -26,7 +26,7 @@ const char *CodeName(SearchCode code);
 //! `text` with every occurrence of `secret` (when not empty) replaced by "[redacted]".
 std::string Redact(std::string text, const std::string &secret);
 
-//! The privileged log line: "[qod_qdrant] source=<id> code=<code> detail=<detail>", the secret redacted
+//! The privileged log line: "[qdrant] source=<id> code=<code> detail=<detail>", the secret redacted
 //! and every control byte (U+0000..U+001F, DEL) replaced by a space, so it is always one line.
 std::string DetailLine(const std::string &source_id, SearchCode code, const std::string &detail,
                        const std::string &secret);
@@ -38,4 +38,4 @@ void LogDetail(const std::string &source_id, SearchCode code, const std::string 
 [[noreturn]] void Fail(const std::string &source_id, SearchCode code, const std::string &tenant_text,
                        const std::string &detail, const std::string &secret);
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

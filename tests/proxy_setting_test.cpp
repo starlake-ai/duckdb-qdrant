@@ -1,5 +1,5 @@
-// QOD_QDRANT_PROXY's parser (unset or blank is direct, http://host:port is a proxy, anything else is invalid, every
-// request then failing, so a typo never sends requests around the proxy) and QOD_QDRANT_PROXY_AUTH_FILE's.
+// DUCKDB_QDRANT_PROXY's parser (unset or blank is direct, http://host:port is a proxy, anything else is invalid, every
+// request then failing, so a typo never sends requests around the proxy) and DUCKDB_QDRANT_PROXY_AUTH_FILE's.
 #include "check.hpp"
 #include "portable.hpp"
 #include "transport/transport.hpp"
@@ -7,8 +7,8 @@
 #include <cstdio>
 #include <fstream>
 
-using namespace qod_qdrant;
-using namespace qod_qdrant_test;
+using namespace duckdb_qdrant;
+using namespace duckdb_qdrant_test;
 
 namespace {
 std::string Show(const char *value) {
@@ -75,7 +75,7 @@ int main() {
 	Expect("path", Show("http://egress.internal:4750/x"), "invalid");
 	Expect("trailing slash", Show("http://egress.internal:4750/"), "invalid");
 
-	// Credentials never ride in the variable (a node's environment is readable): QOD_QDRANT_PROXY_AUTH_FILE.
+	// Credentials never ride in the variable (a node's environment is readable): DUCKDB_QDRANT_PROXY_AUTH_FILE.
 	Expect("userinfo", Show("http://user:pass@egress.internal:4750"), "invalid");
 	Expect("user only", Show("http://user@p:3128"), "invalid");
 	Expect("uppercase host", Show("http://Egress.internal:4750"), "invalid");
@@ -105,15 +105,15 @@ int main() {
 	Expect("env, blank auth file", FromEnv("http://p:3128", ""), "through p 3128");
 	Expect("env, credentials", FromEnv("http://p:3128", good.c_str()), "through p 3128 [proxy-user|p@ss:w/rd]");
 	Expect("env, no file", FromEnv("http://p:3128", "/nonexistent/qod-proxy-auth"),
-	       "invalid: QOD_QDRANT_PROXY_AUTH_FILE is set but its file cannot be read");
+	       "invalid: DUCKDB_QDRANT_PROXY_AUTH_FILE is set but its file cannot be read");
 	Expect("env, bad file", FromEnv("http://p:3128", bad.c_str()),
-	       "invalid: QOD_QDRANT_PROXY_AUTH_FILE's file is not one line user:password");
+	       "invalid: DUCKDB_QDRANT_PROXY_AUTH_FILE's file is not one line user:password");
 	Expect("env, big file", FromEnv("http://p:3128", big.c_str()),
-	       "invalid: QOD_QDRANT_PROXY_AUTH_FILE's file is not one line user:password");
+	       "invalid: DUCKDB_QDRANT_PROXY_AUTH_FILE's file is not one line user:password");
 	Expect("env, auth file without proxy", FromEnv(nullptr, good.c_str()),
-	       "invalid: QOD_QDRANT_PROXY_AUTH_FILE is set but QOD_QDRANT_PROXY is not");
+	       "invalid: DUCKDB_QDRANT_PROXY_AUTH_FILE is set but DUCKDB_QDRANT_PROXY is not");
 	Expect("env, invalid proxy", FromEnv("http://u:p@p:3128", good.c_str()),
-	       "invalid: QOD_QDRANT_PROXY is set but is not http://host:port (credentials go in QOD_QDRANT_PROXY_AUTH_FILE)");
+	       "invalid: DUCKDB_QDRANT_PROXY is set but is not http://host:port (credentials go in DUCKDB_QDRANT_PROXY_AUTH_FILE)");
 	Expect("env, nothing", FromEnv(nullptr, nullptr), "direct");
 	std::remove(good.c_str());
 	std::remove(bad.c_str());

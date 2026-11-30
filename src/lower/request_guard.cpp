@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 namespace {
 
@@ -929,4 +929,4 @@ std::vector<std::string> ParseRequestFields(const std::string &text) {
 	return out;
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant

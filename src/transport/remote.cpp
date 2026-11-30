@@ -7,7 +7,7 @@
 
 #include <thread>
 
-namespace qod_qdrant {
+namespace duckdb_qdrant {
 
 RequestLimiter &RequestLimiter::Instance() {
 	// Leaked: an abandoned HTTPS worker may release its slot while the process exits, after static
@@ -85,7 +85,7 @@ std::string RemotePost(duckdb::ClientContext &context, const RemoteTarget &targe
 			CallOptions call {deadline, size_t(limits.max_response_bytes), cancelled,
 			                  std::shared_ptr<void>(static_cast<void *>(&limiter),
 			                                        [](void *p) { static_cast<RequestLimiter *>(p)->Release(); })};
-#ifdef QOD_QDRANT_TESTING
+#ifdef DUCKDB_QDRANT_TESTING
 			// Plan 4's format: one JSON object per line, before the request is sent, never a header.
 			AppendRequestLog("{\"method\":\"POST\",\"path\":" + WriteJson(JsonNode::String(path)) + ",\"body\":" + body + "}");
 #endif
@@ -139,4 +139,4 @@ std::string RemotePost(duckdb::ClientContext &context, const RemoteTarget &targe
 	Fail(target.source_id, SearchCode::SourceUnavailable, kUnavailable, last_detail, target.api_key);
 }
 
-} // namespace qod_qdrant
+} // namespace duckdb_qdrant
